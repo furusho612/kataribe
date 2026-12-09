@@ -66,11 +66,13 @@ type TagCall = {
 type ApiOptions = {
   processing?: ProcessingState;
   recording?: RecordingAppState;
+  tagSaveError?: Error;
 };
 
 function installApi({
   processing: processingState = processing,
   recording = recordingState(),
+  tagSaveError,
 }: ApiOptions = {}): TagCall[] {
   const calls: TagCall[] = [];
   const api = {
@@ -104,6 +106,9 @@ function installApi({
     onEnhancementCancel: () => () => undefined,
     reportEnhancementReady: async () => undefined,
     setMeetingTags: async (meetingId: string, tags: string[]) => {
+      if (tagSaveError !== undefined) {
+        throw tagSaveError;
+      }
       calls.push({ meetingId, tags });
       return { ...meeting, tags };
     },
@@ -161,6 +166,24 @@ describe('req_tag_001_app_meeting_tag_reflection', () => {
       const row = screen.getByTestId(`meeting-${meeting.id}`);
       expect(within(row).getByText('release')).toBeTruthy();
     });
+  });
+
+  it('shows a toast when a background tag save fails', async () => {
+    installApi({ tagSaveError: new Error('disk full') });
+    renderApp();
+
+    await screen.findByTestId(`meeting-${meeting.id}`);
+    fireEvent.click(screen.getByLabelText('タグを編集'));
+    fireEvent.change(screen.getByLabelText('タグ名'), {
+      target: { value: 'release' },
+    });
+    fireEvent.click(screen.getByLabelText('タグを編集'));
+
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toContain(
+        'タグを保存できませんでした',
+      ),
+    );
   });
 
   it('disables the tag edit action while a meeting is processed', async () => {

@@ -11,7 +11,7 @@ import {
 } from './tag-editor-state';
 
 describe('req_tag_001_tags_equal', () => {
-  it('compares tags without distinguishing case and position', () => {
+  it('compares tags without distinguishing case', () => {
     expect(tagsEqual(['Weekly', 'release'], ['weekly', 'RELEASE'])).toBe(true);
     expect(tagsEqual(['Weekly'], ['Weekly', 'release'])).toBe(false);
     expect(tagsEqual(['Weekly', 'release'], ['release', 'Weekly'])).toBe(

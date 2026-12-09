@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { chmod, open, readFile, rename } from 'node:fs/promises';
+import { chmod, open, readFile, rename, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { ClippingConfig } from '../shared/clipping';
 import type { SilenceConfig } from '../shared/silence';
@@ -283,15 +283,20 @@ export async function readMeetingMeta(path: string): Promise<MeetingMeta> {
 export async function writeMeetingMeta(path: string, meta: MeetingMeta): Promise<void> {
   validateMeetingMeta(meta);
   const tempPath = `${path}.${randomUUID()}.tmp`;
-  const handle = await open(tempPath, 'w', 0o600);
   try {
-    await handle.writeFile(`${JSON.stringify(meta, null, 2)}\n`);
-    await handle.sync();
-  } finally {
-    await handle.close();
+    const handle = await open(tempPath, 'w', 0o600);
+    try {
+      await handle.writeFile(`${JSON.stringify(meta, null, 2)}\n`);
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    await chmod(tempPath, 0o600);
+    await rename(tempPath, path);
+  } catch (error) {
+    await rm(tempPath, { force: true }).catch(() => undefined);
+    throw error;
   }
-  await chmod(tempPath, 0o600);
-  await rename(tempPath, path);
   await syncDirectory(dirname(path));
 }
 

@@ -24,6 +24,7 @@ type TagSaveState = {
 
 function useTagSave(
   onSave: (tags: string[]) => Promise<void>,
+  onBackgroundSaveError?: (reason: unknown) => void,
 ): TagSaveState {
   const { t } = useI18n();
   const [saving, setSaving] = useState(false);
@@ -32,6 +33,14 @@ function useTagSave(
   const dirtyRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const savingRef = useRef(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const persist = async (nextTags: string[]): Promise<boolean> => {
     if (savingRef.current) {
@@ -48,9 +57,15 @@ function useTagSave(
       setDirty(false);
       return true;
     } catch (reason: unknown) {
-      setError(
-        t('タグを保存できませんでした: {error}', { error: errorText(reason) }),
-      );
+      if (mountedRef.current) {
+        setError(
+          t('タグを保存できませんでした: {error}', {
+            error: errorText(reason),
+          }),
+        );
+      } else {
+        onBackgroundSaveError?.(reason);
+      }
       return false;
     } finally {
       savingRef.current = false;
@@ -209,6 +224,7 @@ function useTagEditorActions({
     onBackgroundSaveError,
   });
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
       mountedRef.current = false;
     };
@@ -314,7 +330,7 @@ export function useMeetingTagEditor(
   onClose: () => void,
   onBackgroundSaveError?: (reason: unknown) => void,
 ): MeetingTagEditorState {
-  const save = useTagSave(onSave);
+  const save = useTagSave(onSave, onBackgroundSaveError);
   const editor = useTagDraftState(initialTags, suggestions);
   const actions = useTagEditorActions({
     ...editor,
