@@ -136,7 +136,7 @@ describe('req_tag_001_app_meeting_tag_reflection', () => {
     fireEvent.change(screen.getByLabelText('タグ名'), {
       target: { value: 'release' },
     });
-    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    fireEvent.click(screen.getByRole('button', { name: '追加' }));
 
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]).toEqual({
