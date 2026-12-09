@@ -294,14 +294,35 @@ export async function writeMeetingMeta(path: string, meta: MeetingMeta): Promise
   await syncDirectory(dirname(path));
 }
 
+const updateQueues = new Map<string, Promise<MeetingMeta>>();
+
+/**
+ * meta.json を読み、更新し、書き戻す。同じファイルへの更新は直列に実行する。
+ *
+ * タグの自動保存と処理中の更新が重なると、後から書いた側が先の変更を
+ * 上書きする。読み書きの間に別の更新を挟ませないため、パスごとに直列化する。
+ */
 export async function updateMeetingMeta(
   path: string,
   updater: (meta: MeetingMeta) => void | Promise<void>,
 ): Promise<MeetingMeta> {
-  const meta = await readMeetingMeta(path);
-  await updater(meta);
-  await writeMeetingMeta(path, meta);
-  return meta;
+  const previous = updateQueues.get(path) ?? Promise.resolve();
+  const next = previous
+    .catch(() => undefined)
+    .then(async () => {
+      const meta = await readMeetingMeta(path);
+      await updater(meta);
+      await writeMeetingMeta(path, meta);
+      return meta;
+    });
+  updateQueues.set(path, next);
+  try {
+    return await next;
+  } finally {
+    if (updateQueues.get(path) === next) {
+      updateQueues.delete(path);
+    }
+  }
 }
 
 async function syncDirectory(path: string): Promise<void> {
