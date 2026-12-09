@@ -92,6 +92,10 @@ import {
   scanSavedAudioUsage,
 } from './reuse-cleanup';
 import { MeetingSearchIndex } from './search-index';
+import {
+  meetingTagUpdateBlock,
+  parseMeetingTagRequest,
+} from './meeting-tags';
 import { SettingsStore } from './settings';
 import { listMeetingTodos, setMeetingTodoChecked } from './todos';
 import {
@@ -866,31 +870,32 @@ function registerIpc(
   ipcMain.handle(
     'meetings:set-tags',
     async (_event, meetingId: string, tags: string[]) => {
-      if (meetingChat.isActive(meetingId)) {
+      const request = parseMeetingTagRequest(meetingId, tags);
+      if (!request.ok) {
+        throw new Error(t('タグの指定が正しくありません。'));
+      }
+      const block = meetingTagUpdateBlock({
+        chatActive: meetingChat.isActive(request.meetingId),
+        processing: processing.isBusy(),
+        recordingStatus: stateStore.getStatus(),
+      });
+      if (block === 'chat') {
         throw new Error(
           t('チャットの実行中はこの操作を行えません。完了してから実行してください。'),
         );
       }
-      if (processing.isBusy()) {
+      if (block === 'processing') {
         throw new Error(t('処理中はタグを変更できません。'));
       }
-      const status = stateStore.getStatus();
-      if (
-        status === 'starting' ||
-        status === 'recording' ||
-        status === 'stopping'
-      ) {
+      if (block === 'recording') {
         throw new Error(t('録音中はタグを変更できません。'));
       }
-      if (!Array.isArray(tags)) {
-        throw new Error(t('タグの指定が正しくありません。'));
-      }
       const updated = await meetingStore.setTags(
-        String(meetingId),
-        tags.map((tag) => String(tag)),
+        request.meetingId,
+        request.tags,
       );
-      await refreshMeetingIndex(meetingStore, String(meetingId));
-      broadcast('meetings:updated', { meetingId: String(meetingId) });
+      await refreshMeetingIndex(meetingStore, request.meetingId);
+      broadcast('meetings:updated', { meetingId: request.meetingId });
       return updated;
     },
   );

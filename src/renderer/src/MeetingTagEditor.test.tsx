@@ -43,7 +43,12 @@ describe('req_tag_001_meeting_tag_editor', () => {
     const html = render(
       createElement(MeetingTagEditor, {
         initialTags: ['Weekly', 'release'],
-        suggestions: ['Weekly', 'Design', 'release', 'urgent'],
+        suggestions: [
+          { key: 'weekly', label: 'Weekly', count: 2 },
+          { key: 'design', label: 'Design', count: 1 },
+          { key: 'release', label: 'release', count: 1 },
+          { key: 'urgent', label: 'urgent', count: 1 },
+        ],
         onSave: async () => undefined,
         onCancel: () => undefined,
       }),
@@ -53,6 +58,7 @@ describe('req_tag_001_meeting_tag_editor', () => {
     expect(html).toContain('>release<');
     expect(html).toContain('value="Design"');
     expect(html).toContain('value="urgent"');
+    expect(html).toContain('Design (1)');
     expect(html).not.toContain('value="Weekly"');
     expect(html).toContain('タグを入力');
     expect(html).toContain('>保存</button>');

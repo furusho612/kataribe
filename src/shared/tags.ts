@@ -99,6 +99,19 @@ export function collectMeetingTags(
 }
 
 /**
+ * 全会議のタグに存在しない選択キーを取り除く。
+ */
+export function pruneTagKeys(
+  selectedTagKeys: readonly string[],
+  meetings: ReadonlyArray<Pick<MeetingSummary, 'tags'>>,
+): string[] {
+  const available = new Set(
+    collectMeetingTags(meetings).map((tag) => tag.key),
+  );
+  return selectedTagKeys.filter((key) => available.has(key));
+}
+
+/**
  * 選択したタグをすべて持つ会議だけを、元の順序で返す。
  */
 export function filterMeetingsByTags<T extends Pick<MeetingSummary, 'tags'>>(

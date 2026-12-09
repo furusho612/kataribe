@@ -39,6 +39,7 @@ function render(value: MeetingSummary = meeting): string {
       initialLocale: 'ja',
       children: createElement(MeetingTable, {
         meetings: [value],
+        hasMeetings: true,
         loading: false,
         selectedId: null,
         isRecording: false,
@@ -49,7 +50,12 @@ function render(value: MeetingSummary = meeting): string {
         onImportAudio: () => undefined,
         onSetPinned: () => undefined,
         onSetTags: async () => undefined,
-        tagSuggestions: ['Weekly', 'release', 'Design', 'urgent'],
+        tagSuggestions: [
+          { key: 'weekly', label: 'Weekly', count: 1 },
+          { key: 'release', label: 'release', count: 1 },
+          { key: 'design', label: 'Design', count: 1 },
+          { key: 'urgent', label: 'urgent', count: 1 },
+        ],
         onDeleteMeeting: () => undefined,
       }),
     }),

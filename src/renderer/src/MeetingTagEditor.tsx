@@ -5,6 +5,8 @@ import {
   normalizeTag,
   normalizeTags,
   tagKey,
+  validateMeetingTags,
+  type MeetingTag,
 } from '../../shared/tags';
 import { errorText } from './recording-utils';
 import { useI18n } from './i18n';
@@ -47,7 +49,7 @@ export function MeetingTagChips({
 
 type MeetingTagEditorProps = {
   initialTags: readonly string[];
-  suggestions: readonly string[];
+  suggestions: readonly MeetingTag[];
   onSave: (tags: string[]) => Promise<void>;
   onCancel: () => void;
 };
@@ -69,9 +71,26 @@ export function MeetingTagEditor({
   const [error, setError] = useState<string | null>(null);
 
   const draftKeys = new Set(draft.map(tagKey));
-  const availableSuggestions = normalizeTags(suggestions).filter(
-    (tag) => !draftKeys.has(tagKey(tag)),
+  const availableSuggestions = suggestions.filter(
+    (tag) => !draftKeys.has(tag.key),
   );
+
+  const validateDraft = (values: readonly string[]): string[] | null => {
+    const result = validateMeetingTags(values);
+    if (result.ok) {
+      return result.tags;
+    }
+    setError(
+      result.reason === 'too-long'
+        ? t('タグは {count} 文字以内で入力してください。', {
+            count: MAX_TAG_LENGTH,
+          })
+        : t('タグは 1 つの会議に {count} 個まで付けられます。', {
+            count: MAX_TAGS_PER_MEETING,
+          }),
+    );
+    return null;
+  };
 
   const addTag = (value: string) => {
     const tag = normalizeTag(value);
@@ -79,25 +98,11 @@ export function MeetingTagEditor({
       setInput('');
       return;
     }
-    if ([...tag].length > MAX_TAG_LENGTH) {
-      setError(
-        t('タグは {count} 文字以内で入力してください。', {
-          count: MAX_TAG_LENGTH,
-        }),
-      );
+    const next = validateDraft([...draft, tag]);
+    if (next === null) {
       return;
     }
-    if (draft.length >= MAX_TAGS_PER_MEETING) {
-      setError(
-        t('タグは 1 つの会議に {count} 個まで付けられます。', {
-          count: MAX_TAGS_PER_MEETING,
-        }),
-      );
-      return;
-    }
-    if (!draftKeys.has(tagKey(tag))) {
-      setDraft((current) => [...current, tag]);
-    }
+    setDraft(next);
     setInput('');
     setError(null);
   };
@@ -109,9 +114,20 @@ export function MeetingTagEditor({
   };
 
   const save = async () => {
+    const pending = normalizeTag(input);
+    const values =
+      pending.length > 0 && !draftKeys.has(tagKey(pending))
+        ? [...draft, pending]
+        : draft;
+    const tags = validateDraft(values);
+    if (tags === null) {
+      return;
+    }
+    setDraft(tags);
+    setInput('');
     setSaving(true);
     try {
-      await onSave(draft);
+      await onSave(tags);
       setError(null);
     } catch (reason: unknown) {
       setError(
@@ -134,8 +150,8 @@ export function MeetingTagEditor({
               <button
                 type="button"
                 className="tag-remove"
-                aria-label={t('タグを削除')}
-                title={t('タグを削除')}
+                aria-label={t('タグ「{tag}」を削除', { tag })}
+                title={t('タグ「{tag}」を削除', { tag })}
                 onClick={() => removeTag(tag)}
               >
                 ×
@@ -164,7 +180,7 @@ export function MeetingTagEditor({
         />
         <datalist id={listId}>
           {availableSuggestions.map((tag) => (
-            <option value={tag} key={tagKey(tag)} />
+            <option value={tag.label} key={tag.key} />
           ))}
         </datalist>
         <button
@@ -194,7 +210,11 @@ export function MeetingTagEditor({
       </div>
       {availableSuggestions.length > 0 ? (
         <span className="tag-editor-hint muted">
-          {t('既存のタグ')}: {availableSuggestions.slice(0, 8).join(', ')}
+          {t('既存のタグ')}:{' '}
+          {availableSuggestions
+            .slice(0, 8)
+            .map((tag) => `${tag.label} (${tag.count})`)
+            .join(', ')}
         </span>
       ) : null}
       {error ? (

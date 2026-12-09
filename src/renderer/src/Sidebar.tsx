@@ -1,15 +1,8 @@
 import { collectMeetingTags } from '../../shared/tags';
 import type { MeetingSummary } from '../../shared/types';
 import { useI18n } from './i18n';
+import type { MeetingFilter } from './meeting-filter';
 import { formatMonthLabel } from './recording-utils';
-
-export type MeetingFilter =
-  | 'all'
-  | 'processing'
-  | 'error'
-  | 'recording'
-  | `year:${string}`
-  | `month:${string}`;
 
 type SidebarProps = {
   meetings: MeetingSummary[];

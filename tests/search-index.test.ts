@@ -1,3 +1,7 @@
+/**
+ * 検索索引の一覧、全文検索、再構築、旧スキーマの移行を検証する。
+ * 対応する要求: REQ-TAG-001、REQ-ENHANCE-001、REQ-DIAR-001
+ */
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -151,7 +155,7 @@ describe('MeetingSearchIndex', () => {
     index.close();
   });
 
-  it('refreshes tags after the meta file changes', async () => {
+  it('req_tag_001_refreshes_tags_after_the_meta_file_changes', async () => {
     const { index, store, meetingId } = await setup();
     expect(index.list()[0].tags).toEqual(['検索', 'cache']);
 
