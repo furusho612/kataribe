@@ -4,7 +4,21 @@
  */
 import { describe, expect, it } from 'vitest';
 import { MAX_TAGS_PER_MEETING, MAX_TAG_LENGTH } from '../../shared/tags';
-import { addTagToDraft, mergePendingTag } from './tag-editor-state';
+import {
+  addTagToDraft,
+  mergePendingTag,
+  tagsEqual,
+} from './tag-editor-state';
+
+describe('req_tag_001_tags_equal', () => {
+  it('compares tags without distinguishing case', () => {
+    expect(tagsEqual(['Weekly', 'release'], ['weekly', 'RELEASE'])).toBe(true);
+    expect(tagsEqual(['Weekly'], ['Weekly', 'release'])).toBe(false);
+    expect(tagsEqual(['Weekly', 'release'], ['release', 'Weekly'])).toBe(
+      false,
+    );
+  });
+});
 
 describe('req_tag_001_add_tag_to_draft', () => {
   it('normalizes and adds a tag', () => {

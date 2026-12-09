@@ -577,6 +577,13 @@ export default function App({
               onSetPinned={(meeting, pinned) => void setMeetingPinned(meeting, pinned)}
               onSetTags={setMeetingTags}
               tagSuggestions={tagSuggestions}
+              tagEditingDisabled={
+                processing.stage !== null ||
+                recorder.appState.status === 'recording' ||
+                recorder.appState.status === 'starting' ||
+                recorder.appState.status === 'stopping'
+              }
+              onTagSaveError={setToast}
               onDeleteMeeting={(meeting) => void deleteMeeting(meeting)}
             />
           ) : null}
@@ -611,6 +618,7 @@ export default function App({
               enhanceBeforeTranscription={settings.enhanceBeforeTranscription}
               chatWebSearchDefault={settings.chatWebSearchDefault}
               tagSuggestions={tagSuggestions}
+              onTagSaveError={setToast}
               initialSeekSeconds={detailSeekSeconds}
               onUpdateSettings={(patch) => updateSettings(patch)}
               onBack={() => setView('meetings')}

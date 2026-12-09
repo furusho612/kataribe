@@ -50,7 +50,7 @@ describe('req_tag_001_meeting_tag_editor', () => {
           { key: 'urgent', label: 'urgent', count: 1 },
         ],
         onSave: async () => undefined,
-        onCancel: () => undefined,
+        onClose: () => undefined,
       }),
     );
 
@@ -62,6 +62,7 @@ describe('req_tag_001_meeting_tag_editor', () => {
     expect(html).toContain('aria-label="タグ「Weekly」を削除"');
     expect(html).not.toContain('value="Weekly"');
     expect(html).toContain('タグを入力');
-    expect(html).toContain('>保存</button>');
+    expect(html).toContain('>閉じる</button>');
+    expect(html).not.toContain('>保存</button>');
   });
 });

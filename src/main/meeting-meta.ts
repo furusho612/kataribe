@@ -1,4 +1,5 @@
-import { chmod, open, readFile, rename } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { chmod, open, readFile, rename, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { ClippingConfig } from '../shared/clipping';
 import type { SilenceConfig } from '../shared/silence';
@@ -281,27 +282,54 @@ export async function readMeetingMeta(path: string): Promise<MeetingMeta> {
 
 export async function writeMeetingMeta(path: string, meta: MeetingMeta): Promise<void> {
   validateMeetingMeta(meta);
-  const tempPath = `${path}.tmp`;
-  const handle = await open(tempPath, 'w', 0o600);
+  const tempPath = `${path}.${randomUUID()}.tmp`;
   try {
-    await handle.writeFile(`${JSON.stringify(meta, null, 2)}\n`);
-    await handle.sync();
-  } finally {
-    await handle.close();
+    const handle = await open(tempPath, 'w', 0o600);
+    try {
+      await handle.writeFile(`${JSON.stringify(meta, null, 2)}\n`);
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    await chmod(tempPath, 0o600);
+    await rename(tempPath, path);
+  } catch (error) {
+    await rm(tempPath, { force: true }).catch(() => undefined);
+    throw error;
   }
-  await chmod(tempPath, 0o600);
-  await rename(tempPath, path);
   await syncDirectory(dirname(path));
 }
 
+const updateQueues = new Map<string, Promise<MeetingMeta>>();
+
+/**
+ * meta.json を読み、更新し、書き戻す。updateMeetingMeta の呼び出しはパスごとに直列化する。
+ *
+ * タグの自動保存と処理中の更新が重なると、後から書いた側が先の変更を
+ * 上書きする。読み書きの間に別の更新を挟ませないため、パスごとに直列化する。
+ * updater から同じパスの updateMeetingMeta を呼ぶと、自分の完了を待って停止する。
+ */
 export async function updateMeetingMeta(
   path: string,
   updater: (meta: MeetingMeta) => void | Promise<void>,
 ): Promise<MeetingMeta> {
-  const meta = await readMeetingMeta(path);
-  await updater(meta);
-  await writeMeetingMeta(path, meta);
-  return meta;
+  const previous = updateQueues.get(path) ?? Promise.resolve();
+  const next = previous
+    .catch(() => undefined)
+    .then(async () => {
+      const meta = await readMeetingMeta(path);
+      await updater(meta);
+      await writeMeetingMeta(path, meta);
+      return meta;
+    });
+  updateQueues.set(path, next);
+  try {
+    return await next;
+  } finally {
+    if (updateQueues.get(path) === next) {
+      updateQueues.delete(path);
+    }
+  }
 }
 
 async function syncDirectory(path: string): Promise<void> {

@@ -4,6 +4,7 @@ import type { MeetingSummary } from '../../shared/types';
 import { useI18n } from './i18n';
 import { MeetingTagChips, MeetingTagEditor } from './MeetingTagEditor';
 import {
+  errorText,
   formatDuration,
   formatMeetingDate,
   meetingStatusClass,
@@ -24,6 +25,8 @@ type MeetingTableProps = {
   onSetPinned: (meeting: MeetingSummary, pinned: boolean) => void;
   onSetTags: (meeting: MeetingSummary, tags: string[]) => Promise<void>;
   tagSuggestions: readonly MeetingTag[];
+  tagEditingDisabled: boolean;
+  onTagSaveError?: (message: string) => void;
   initialTagEditorId?: string | null;
   onDeleteMeeting: (meeting: MeetingSummary) => void;
 };
@@ -42,6 +45,8 @@ export function MeetingTable({
   onSetPinned,
   onSetTags,
   tagSuggestions,
+  tagEditingDisabled,
+  onTagSaveError,
   initialTagEditorId = null,
   onDeleteMeeting,
 }: MeetingTableProps) {
@@ -156,6 +161,7 @@ export function MeetingTable({
                       title={t('タグを編集')}
                       aria-expanded={editorOpen}
                       aria-controls={editorOpen ? editorId : undefined}
+                      disabled={tagEditingDisabled}
                       onClick={() =>
                         setTagEditorId((current) =>
                           current === meeting.id ? null : meeting.id,
@@ -196,9 +202,15 @@ export function MeetingTable({
                         suggestions={tagSuggestions}
                         onSave={async (tags) => {
                           await onSetTags(meeting, tags);
-                          setTagEditorId(null);
                         }}
-                        onCancel={() => setTagEditorId(null)}
+                        onClose={() => setTagEditorId(null)}
+                        onBackgroundSaveError={(reason) => {
+                          onTagSaveError?.(
+                            t('タグを保存できませんでした: {error}', {
+                              error: errorText(reason),
+                            }),
+                          );
+                        }}
                       />
                     </div>
                   </div>

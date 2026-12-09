@@ -7,6 +7,19 @@ import {
 } from '../../shared/tags';
 
 /**
+ * 大文字と小文字、表記の揺れを無視してタグの並びが同じか返す。
+ */
+export function tagsEqual(
+  left: readonly string[],
+  right: readonly string[],
+): boolean {
+  return (
+    left.length === right.length &&
+    left.every((tag, index) => tagKey(tag) === tagKey(right[index]))
+  );
+}
+
+/**
  * 入力欄のタグを下書きへ追加し、正規化と上限を検証した結果を返す。
  */
 export function addTagToDraft(
