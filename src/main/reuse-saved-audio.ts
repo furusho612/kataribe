@@ -8,7 +8,7 @@ import type {
 } from '../shared/types';
 import { hashFile } from './asset-download';
 import { MediaError, type MediaEncoder } from './media';
-import { readMeetingMeta, updateMeetingMeta, writeMeetingMeta } from './meeting-meta';
+import { readMeetingMeta, updateMeetingMeta } from './meeting-meta';
 import { assertEnhancementDiskSpace } from './reuse-cleanup';
 import type { ReuseEnhancementService } from './reuse-enhancement';
 import {
@@ -195,8 +195,8 @@ export class ReuseSavedAudioService {
     file: EnhancementFile,
   ): Promise<void> {
     await writeEnhancementFile(meetingDir, file);
-    const meta = await readMeetingMeta(metaPath);
-    updateMetaEnhancement(meta, file);
-    await writeMeetingMeta(metaPath, meta);
+    await updateMeetingMeta(metaPath, (meta) => {
+      updateMetaEnhancement(meta, file);
+    });
   }
 }

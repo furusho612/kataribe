@@ -229,6 +229,7 @@ type MeetingTagEditorProps = {
   suggestions: readonly MeetingTag[];
   onSave: (tags: string[]) => Promise<void>;
   onClose: () => void;
+  onBackgroundSaveError?: (reason: unknown) => void;
 };
 
 /**
@@ -239,12 +240,14 @@ export function MeetingTagEditor({
   suggestions,
   onSave,
   onClose,
+  onBackgroundSaveError,
 }: MeetingTagEditorProps) {
   const editor = useMeetingTagEditor(
     initialTags,
     suggestions,
     onSave,
     onClose,
+    onBackgroundSaveError,
   );
   return (
     <TagEditorView

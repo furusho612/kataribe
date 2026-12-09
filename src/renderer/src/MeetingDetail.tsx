@@ -61,6 +61,7 @@ type MeetingDetailProps = {
   enhanceBeforeTranscription: boolean;
   chatWebSearchDefault: boolean;
   tagSuggestions: readonly MeetingTag[];
+  onTagSaveError?: (message: string) => void;
   initialSeekSeconds: number | null;
   onUpdateSettings: (patch: {
     whisperModel?: 'large-v3-turbo' | 'medium' | 'small';
@@ -126,6 +127,7 @@ export function MeetingDetail({
   enhanceBeforeTranscription,
   chatWebSearchDefault,
   tagSuggestions,
+  onTagSaveError,
   initialSeekSeconds,
   onUpdateSettings,
   onBack,
@@ -1108,6 +1110,13 @@ export function MeetingDetail({
               await load();
             }}
             onClose={() => setTagEditing(false)}
+            onBackgroundSaveError={(reason) => {
+              onTagSaveError?.(
+                t('タグを保存できませんでした: {error}', {
+                  error: errorText(reason),
+                }),
+              );
+            }}
           />
         ) : null}
         <p className="detail-meta">

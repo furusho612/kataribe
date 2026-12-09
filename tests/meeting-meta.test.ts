@@ -77,19 +77,24 @@ describe('req_tag_001_update_meeting_meta_serialization', () => {
     expect(loaded.pinned).toBe(true);
   });
 
-  it('continues with the next update after an update fails', async () => {
+  it('continues with a queued update after the previous update fails', async () => {
     const path = await createMetaPath();
-
-    await expect(
-      updateMeetingMeta(path, () => {
-        throw new Error('update failed');
-      }),
-    ).rejects.toThrow('update failed');
-
-    await updateMeetingMeta(path, (meta) => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const failing = updateMeetingMeta(path, async () => {
+      await gate;
+      throw new Error('update failed');
+    });
+    const next = updateMeetingMeta(path, (meta) => {
       meta.tags = ['After failure'];
     });
 
+    release();
+
+    await expect(failing).rejects.toThrow('update failed');
+    await next;
     expect((await readMeetingMeta(path)).tags).toEqual(['After failure']);
   });
 });

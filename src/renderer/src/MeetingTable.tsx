@@ -4,6 +4,7 @@ import type { MeetingSummary } from '../../shared/types';
 import { useI18n } from './i18n';
 import { MeetingTagChips, MeetingTagEditor } from './MeetingTagEditor';
 import {
+  errorText,
   formatDuration,
   formatMeetingDate,
   meetingStatusClass,
@@ -25,6 +26,7 @@ type MeetingTableProps = {
   onSetTags: (meeting: MeetingSummary, tags: string[]) => Promise<void>;
   tagSuggestions: readonly MeetingTag[];
   tagEditingDisabled: boolean;
+  onTagSaveError?: (message: string) => void;
   initialTagEditorId?: string | null;
   onDeleteMeeting: (meeting: MeetingSummary) => void;
 };
@@ -44,6 +46,7 @@ export function MeetingTable({
   onSetTags,
   tagSuggestions,
   tagEditingDisabled,
+  onTagSaveError,
   initialTagEditorId = null,
   onDeleteMeeting,
 }: MeetingTableProps) {
@@ -201,6 +204,13 @@ export function MeetingTable({
                           await onSetTags(meeting, tags);
                         }}
                         onClose={() => setTagEditorId(null)}
+                        onBackgroundSaveError={(reason) => {
+                          onTagSaveError?.(
+                            t('タグを保存できませんでした: {error}', {
+                              error: errorText(reason),
+                            }),
+                          );
+                        }}
                       />
                     </div>
                   </div>
