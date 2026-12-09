@@ -17,6 +17,7 @@ type MeetingChatProps = {
   defaultWebSearch: boolean;
   contextVersion: string;
   onOpenSettings: () => void;
+  onBusyChange?: (busy: boolean) => void;
 };
 
 function selectProfileId(
@@ -67,6 +68,7 @@ export function MeetingChat({
   defaultWebSearch,
   contextVersion,
   onOpenSettings,
+  onBusyChange,
 }: MeetingChatProps) {
   const { locale, t } = useI18n();
   const [history, setHistory] = useState<ChatHistory | null>(null);
@@ -91,6 +93,14 @@ export function MeetingChat({
     profiles.find((profile) => profile.id === profileId) ?? null;
   const context = history?.context ?? null;
   const busy = sending || preparing;
+
+  useEffect(() => {
+    onBusyChange?.(busy);
+  }, [busy, onBusyChange]);
+
+  useEffect(() => {
+    return () => onBusyChange?.(false);
+  }, [onBusyChange]);
   const canSend =
     Boolean(history) &&
     Boolean(selectedProfile) &&

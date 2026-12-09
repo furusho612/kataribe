@@ -61,6 +61,7 @@ type MeetingDetailProps = {
   enhanceBeforeTranscription: boolean;
   chatWebSearchDefault: boolean;
   tagSuggestions: readonly MeetingTag[];
+  onTagSaveError?: (message: string) => void;
   initialSeekSeconds: number | null;
   onUpdateSettings: (patch: {
     whisperModel?: 'large-v3-turbo' | 'medium' | 'small';
@@ -126,6 +127,7 @@ export function MeetingDetail({
   enhanceBeforeTranscription,
   chatWebSearchDefault,
   tagSuggestions,
+  onTagSaveError,
   initialSeekSeconds,
   onUpdateSettings,
   onBack,
@@ -169,6 +171,7 @@ export function MeetingDetail({
   const [speakerSaving, setSpeakerSaving] = useState(false);
   const [speakerError, setSpeakerError] = useState<string | null>(null);
   const [tagEditing, setTagEditing] = useState(false);
+  const [chatBusy, setChatBusy] = useState(false);
   const [summaryPaneWidth, setSummaryPaneWidth] = useState(
     readStoredSummaryPaneWidth,
   );
@@ -342,6 +345,7 @@ export function MeetingDetail({
     setSpeakerEditing(false);
     setSpeakerError(null);
     setTagEditing(false);
+    setChatBusy(false);
     setError(null);
     setNotice(null);
     setPeaks([]);
@@ -1080,7 +1084,7 @@ export function MeetingDetail({
             warning={detail?.enhancementWarning ?? null}
           />
         </div>
-        <div className="detail-tags">
+        <div className="detail-tags" data-testid="detail-tags">
           <MeetingTagChips
             tags={current.tags}
             emptyLabel={t('会議にタグはありません。')}
@@ -1089,7 +1093,7 @@ export function MeetingDetail({
             <button
               type="button"
               className="link-button"
-              disabled={processing.stage !== null}
+              disabled={processing.stage !== null || chatBusy}
               onClick={() => setTagEditing(true)}
             >
               {t('タグを編集')}
@@ -1102,11 +1106,17 @@ export function MeetingDetail({
             suggestions={tagSuggestions}
             onSave={async (tags) => {
               await requestMeetingTags(window.kataribe, meeting.id, tags);
-              setTagEditing(false);
               setNotice(t('タグを保存しました。'));
               await load();
             }}
-            onCancel={() => setTagEditing(false)}
+            onClose={() => setTagEditing(false)}
+            onBackgroundSaveError={(reason) => {
+              onTagSaveError?.(
+                t('タグを保存できませんでした: {error}', {
+                  error: errorText(reason),
+                }),
+              );
+            }}
           />
         ) : null}
         <p className="detail-meta">
@@ -1488,6 +1498,7 @@ export function MeetingDetail({
                 transcript?.updatedAt ?? ''
               }|${summary?.generatedAt ?? ''}`}
               onOpenSettings={onOpenSettings}
+              onBusyChange={setChatBusy}
             />
           ) : null}
         </section>

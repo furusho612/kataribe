@@ -11,7 +11,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_APP_SETTINGS } from '../../shared/settings';
 import type {
   ProcessingState,
@@ -63,7 +63,17 @@ type TagCall = {
   tags: string[];
 };
 
-function installApi(): TagCall[] {
+type ApiOptions = {
+  processing?: ProcessingState;
+  recording?: RecordingAppState;
+  tagSaveError?: Error;
+};
+
+function installApi({
+  processing: processingState = processing,
+  recording = recordingState(),
+  tagSaveError,
+}: ApiOptions = {}): TagCall[] {
   const calls: TagCall[] = [];
   const api = {
     getAppInfo: async () => ({
@@ -82,8 +92,8 @@ function installApi(): TagCall[] {
       models: [{ installed: true }],
       modelsDir: '/tmp/models',
     }),
-    getProcessingState: async () => processing,
-    getRecordingState: async () => recordingState(),
+    getProcessingState: async () => processingState,
+    getRecordingState: async () => recording,
     getMicrophoneStatus: async () => 'granted' as const,
     listRecoverableRecordings: async () => [],
     onProcessingState: () => () => undefined,
@@ -96,6 +106,9 @@ function installApi(): TagCall[] {
     onEnhancementCancel: () => () => undefined,
     reportEnhancementReady: async () => undefined,
     setMeetingTags: async (meetingId: string, tags: string[]) => {
+      if (tagSaveError !== undefined) {
+        throw tagSaveError;
+      }
       calls.push({ meetingId, tags });
       return { ...meeting, tags };
     },
@@ -105,38 +118,44 @@ function installApi(): TagCall[] {
   return calls;
 }
 
+beforeEach(() => {
+  Object.defineProperty(navigator, 'mediaDevices', {
+    configurable: true,
+    value: {
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      enumerateDevices: async () => [],
+      getUserMedia: async () => {
+        throw new Error('not used');
+      },
+    },
+  });
+});
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
 
+function renderApp() {
+  render(
+    <I18nProvider initialLocale="ja">
+      <App initialUiLanguage="ja" />
+    </I18nProvider>,
+  );
+}
+
 describe('req_tag_001_app_meeting_tag_reflection', () => {
   it('updates the meeting row after saving tags', async () => {
     const calls = installApi();
-    Object.defineProperty(navigator, 'mediaDevices', {
-      configurable: true,
-      value: {
-        addEventListener: () => undefined,
-        removeEventListener: () => undefined,
-        enumerateDevices: async () => [],
-        getUserMedia: async () => {
-          throw new Error('not used');
-        },
-      },
-    });
-
-    render(
-      <I18nProvider initialLocale="ja">
-        <App initialUiLanguage="ja" />
-      </I18nProvider>,
-    );
+    renderApp();
 
     await screen.findByTestId(`meeting-${meeting.id}`);
     fireEvent.click(screen.getByLabelText('タグを編集'));
     fireEvent.change(screen.getByLabelText('タグ名'), {
       target: { value: 'release' },
     });
-    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    fireEvent.click(screen.getByRole('button', { name: '追加' }));
 
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]).toEqual({
@@ -147,5 +166,53 @@ describe('req_tag_001_app_meeting_tag_reflection', () => {
       const row = screen.getByTestId(`meeting-${meeting.id}`);
       expect(within(row).getByText('release')).toBeTruthy();
     });
+  });
+
+  it('shows a toast when a background tag save fails', async () => {
+    installApi({ tagSaveError: new Error('disk full') });
+    renderApp();
+
+    await screen.findByTestId(`meeting-${meeting.id}`);
+    fireEvent.click(screen.getByLabelText('タグを編集'));
+    fireEvent.change(screen.getByLabelText('タグ名'), {
+      target: { value: 'release' },
+    });
+    fireEvent.click(screen.getByLabelText('タグを編集'));
+
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toContain(
+        'タグを保存できませんでした',
+      ),
+    );
+  });
+
+  it('disables the tag edit action while a meeting is processed', async () => {
+    installApi({
+      processing: {
+        ...processing,
+        stage: 'transcribing',
+        meetingId: meeting.id,
+      },
+    });
+    renderApp();
+
+    await screen.findByTestId(`meeting-${meeting.id}`);
+    expect(screen.getByLabelText('タグを編集')).toHaveProperty(
+      'disabled',
+      true,
+    );
+  });
+
+  it('disables the tag edit action while recording', async () => {
+    installApi({
+      recording: { ...recordingState(), status: 'recording' },
+    });
+    renderApp();
+
+    await screen.findByTestId(`meeting-${meeting.id}`);
+    expect(screen.getByLabelText('タグを編集')).toHaveProperty(
+      'disabled',
+      true,
+    );
   });
 });
