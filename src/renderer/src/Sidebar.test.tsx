@@ -68,13 +68,18 @@ describe('req_tag_001_sidebar_tags', () => {
     meeting('a', ['Meeting', 'release']),
     meeting('b', ['meeting']),
     meeting('c', []),
+    meeting('d', ['Meeting']),
   ];
 
   it('renders tags with meeting counts', () => {
     const html = render(meetings, []);
 
-    expect(html).toContain('>Meeting</span>');
-    expect(html).toContain('>release</span>');
+    expect(html).toContain(
+      'class="side-tag-label">Meeting</span><span class="side-count">3</span>',
+    );
+    expect(html).toContain(
+      'class="side-tag-label">release</span><span class="side-count">1</span>',
+    );
     expect(html).toContain('aria-pressed="false"');
   });
 

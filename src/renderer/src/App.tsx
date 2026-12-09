@@ -1,10 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_APP_SETTINGS } from '../../shared/settings';
 import { formatSaveLocationSyncWarning } from '../../shared/i18n';
-import {
-  collectMeetingTags,
-  filterMeetingsByTags,
-} from '../../shared/tags';
+import { collectMeetingTags, pruneTagKeys } from '../../shared/tags';
 import type {
   AppInfo,
   AppSettings,
@@ -21,7 +18,12 @@ import { MeetingTable } from './MeetingTable';
 import { RecordingView } from './RecordingView';
 import { SearchResults } from './SearchResults';
 import { SettingsPanel } from './SettingsPanel';
-import { Sidebar, type MeetingFilter } from './Sidebar';
+import { Sidebar } from './Sidebar';
+import { filterMeetings, type MeetingFilter } from './meeting-filter';
+import {
+  replaceMeetingSummary,
+  requestMeetingTags,
+} from './meeting-tag-request';
 import { TodoList } from './TodoList';
 import { TopBar } from './TopBar';
 import { errorText } from './recording-utils';
@@ -310,60 +312,21 @@ export default function App({
     }
   }, [t]);
 
-  const filteredMeetings = useMemo(() => {
-    const byFilter = (() => {
-      switch (filter) {
-        case 'processing':
-          return meetings.filter(
-            (meeting) =>
-              meeting.status === 'encoding' ||
-              meeting.status === 'enhancing' ||
-              meeting.status === 'transcribing',
-          );
-        case 'error':
-          return meetings.filter((meeting) => meeting.status === 'error');
-        case 'recording':
-          return meetings.filter((meeting) => meeting.status === 'recording');
-        case 'all':
-          return meetings;
-        default: {
-          if (filter.startsWith('month:')) {
-            const key = filter.slice('month:'.length);
-            return meetings.filter((meeting) => {
-              const date = new Date(meeting.startedAt);
-              if (!Number.isFinite(date.getTime())) {
-                return false;
-              }
-              const month = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-              return month === key;
-            });
-          }
-          const year = filter.slice('year:'.length);
-          return meetings.filter(
-            (meeting) =>
-              meeting.startedAt.length >= 4 &&
-              meeting.startedAt.slice(0, 4) === year,
-          );
-        }
-      }
-    })();
-    return filterMeetingsByTags(byFilter, selectedTags);
-  }, [filter, meetings, selectedTags]);
+  const filteredMeetings = useMemo(
+    () => filterMeetings(meetings, filter, selectedTags),
+    [filter, meetings, selectedTags],
+  );
 
   const tagSuggestions = useMemo(
-    () => collectMeetingTags(meetings).map((tag) => tag.label),
+    () => collectMeetingTags(meetings),
     [meetings],
   );
 
   useEffect(() => {
-    const available = new Set(
-      collectMeetingTags(meetings).map((tag) => tag.key),
-    );
-    setSelectedTags((current) =>
-      current.every((key) => available.has(key))
-        ? current
-        : current.filter((key) => available.has(key)),
-    );
+    setSelectedTags((current) => {
+      const pruned = pruneTagKeys(current, meetings);
+      return pruned.length === current.length ? current : pruned;
+    });
   }, [meetings]);
 
   const selectedMeeting =
@@ -524,10 +487,12 @@ export default function App({
     meeting: MeetingSummary,
     tags: string[],
   ): Promise<void> => {
-    const updated = await window.kataribe.setMeetingTags(meeting.id, tags);
-    setMeetings((current) =>
-      current.map((entry) => (entry.id === updated.id ? updated : entry)),
+    const updated = await requestMeetingTags(
+      window.kataribe,
+      meeting.id,
+      tags,
     );
+    setMeetings((current) => replaceMeetingSummary(current, updated));
   };
 
   const toggleTag = (key: string) => {
@@ -597,6 +562,7 @@ export default function App({
           {view === 'meetings' ? (
             <MeetingTable
               meetings={filteredMeetings}
+              hasMeetings={meetings.length > 0}
               loading={meetingsLoading}
               selectedId={selectedMeetingId}
               isRecording={recorder.appState.status === 'recording'}

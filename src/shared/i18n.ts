@@ -110,13 +110,11 @@ export const EN_MESSAGES = {
   '会議を削除できませんでした: {error}': 'Could not delete the meeting: {error}',
   'タグ': 'Tags',
   'タグを編集': 'Edit tags',
-  'タグを追加': 'Add tag',
   'タグ名': 'Tag name',
   'タグを入力': 'Enter a tag',
   '既存のタグ': 'Existing tags',
   '追加': 'Add',
-  'タグなし': 'No tags',
-  'タグを削除': 'Remove tag',
+  'タグ「{tag}」を削除': 'Remove tag "{tag}"',
   'タグを保存しました。': 'Saved the tags.',
   'タグを保存できませんでした: {error}': 'Could not save the tags: {error}',
   'タグは {count} 文字以内で入力してください。':
@@ -126,6 +124,9 @@ export const EN_MESSAGES = {
   'タグを絞り込む': 'Filter by tag',
   '会議にタグはありません。': 'This meeting has no tags.',
   'タグの指定が正しくありません。': 'The tags are invalid.',
+  '条件に一致する会議はありません': 'No meetings match the filters',
+  'タグや年月の絞り込みを解除してください。':
+    'Clear the tag, year, or month filters.',
   '処理中はタグを変更できません。':
     'Tags cannot be changed while processing.',
   '録音中はタグを変更できません。':

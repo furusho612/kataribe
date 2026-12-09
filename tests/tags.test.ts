@@ -10,6 +10,7 @@ import {
   filterMeetingsByTags,
   normalizeTag,
   normalizeTags,
+  pruneTagKeys,
   validateMeetingTags,
 } from '../src/shared/tags';
 
@@ -101,6 +102,25 @@ describe('req_tag_001_collect_meeting_tags', () => {
       { tags: ['alpha'] },
     ]);
     expect(tags.map((tag) => tag.label)).toEqual(['alpha', 'beta']);
+  });
+});
+
+describe('req_tag_001_prune_tag_keys', () => {
+  it('removes selected keys that no meeting has and keeps the order', () => {
+    const meetings = [
+      { tags: ['Meeting', 'release'] },
+      { tags: ['Design'] },
+    ];
+
+    expect(pruneTagKeys(['release', 'missing', 'meeting'], meetings)).toEqual([
+      'release',
+      'meeting',
+    ]);
+    expect(pruneTagKeys(['meeting'], meetings)).toEqual(['meeting']);
+  });
+
+  it('returns an empty list when no selected key remains', () => {
+    expect(pruneTagKeys(['missing'], [{ tags: [] }])).toEqual([]);
   });
 });
 

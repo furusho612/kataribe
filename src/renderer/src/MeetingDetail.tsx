@@ -4,6 +4,7 @@ import type {
   KeyboardEvent as ReactKeyboardEvent,
   PointerEvent as ReactPointerEvent,
 } from 'react';
+import type { MeetingTag } from '../../shared/tags';
 import type {
   LlmProfilesState,
   MeetingDetail as MeetingDetailData,
@@ -20,6 +21,7 @@ import { AudioPlayer } from './AudioPlayer';
 import { EnhancementStatusSummary } from './EnhancementStatusSummary';
 import { MeetingChat } from './MeetingChat';
 import { MeetingTagChips, MeetingTagEditor } from './MeetingTagEditor';
+import { requestMeetingTags } from './meeting-tag-request';
 import { SavedAudioEnhancementControls } from './SavedAudioEnhancementControls';
 import { StaleTranscriptNotice } from './StaleTranscriptNotice';
 import { SummaryCleanupWarning } from './SummaryCleanupWarning';
@@ -58,7 +60,7 @@ type MeetingDetailProps = {
   transcriptionEngine: TranscriptionEngine;
   enhanceBeforeTranscription: boolean;
   chatWebSearchDefault: boolean;
-  tagSuggestions: readonly string[];
+  tagSuggestions: readonly MeetingTag[];
   initialSeekSeconds: number | null;
   onUpdateSettings: (patch: {
     whisperModel?: 'large-v3-turbo' | 'medium' | 'small';
@@ -1099,7 +1101,7 @@ export function MeetingDetail({
             initialTags={current.tags}
             suggestions={tagSuggestions}
             onSave={async (tags) => {
-              await window.kataribe.setMeetingTags(meeting.id, tags);
+              await requestMeetingTags(window.kataribe, meeting.id, tags);
               setTagEditing(false);
               setNotice(t('タグを保存しました。'));
               await load();

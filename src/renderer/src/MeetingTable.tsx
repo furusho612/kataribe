@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { MeetingTag } from '../../shared/tags';
 import type { MeetingSummary } from '../../shared/types';
 import { useI18n } from './i18n';
 import { MeetingTagChips, MeetingTagEditor } from './MeetingTagEditor';
@@ -11,6 +12,7 @@ import {
 
 type MeetingTableProps = {
   meetings: MeetingSummary[];
+  hasMeetings: boolean;
   loading: boolean;
   selectedId: string | null;
   isRecording: boolean;
@@ -21,12 +23,13 @@ type MeetingTableProps = {
   onImportAudio: () => void;
   onSetPinned: (meeting: MeetingSummary, pinned: boolean) => void;
   onSetTags: (meeting: MeetingSummary, tags: string[]) => Promise<void>;
-  tagSuggestions: readonly string[];
+  tagSuggestions: readonly MeetingTag[];
   onDeleteMeeting: (meeting: MeetingSummary) => void;
 };
 
 export function MeetingTable({
   meetings,
+  hasMeetings,
   loading,
   selectedId,
   isRecording,
@@ -81,13 +84,27 @@ export function MeetingTable({
         {loading ? (
           <div className="meeting-empty">{t('会議を読み込んでいます。')}</div>
         ) : meetings.length === 0 ? (
-          <div className="meeting-empty">
-            <h2>{t('録音した会議はここに表示されます')}</h2>
-            <p>{t('右側の「録音を開始」から最初の会議を録音できます。')}</p>
-          </div>
+          hasMeetings ? (
+            <div className="meeting-empty">
+              <h2>{t('条件に一致する会議はありません')}</h2>
+              <p>{t('タグや年月の絞り込みを解除してください。')}</p>
+            </div>
+          ) : (
+            <div className="meeting-empty">
+              <h2>{t('録音した会議はここに表示されます')}</h2>
+              <p>{t('右側の「録音を開始」から最初の会議を録音できます。')}</p>
+            </div>
+          )
         ) : (
-          meetings.map((meeting) => (
-            <div className="meeting-row-group" key={meeting.id}>
+          meetings.map((meeting) => {
+            const editorId = `meeting-tags-${meeting.id}`;
+            const editorOpen = tagEditorId === meeting.id;
+            return (
+            <div
+              className="meeting-row-group"
+              role="rowgroup"
+              key={meeting.id}
+            >
               <div
                 role="row"
                 className={`meeting-row ${selectedId === meeting.id ? 'is-selected' : ''}`}
@@ -118,9 +135,11 @@ export function MeetingTable({
                 <span className="meeting-row-actions">
                   <button
                     type="button"
-                    className={`icon-button tag-button ${tagEditorId === meeting.id ? 'is-active' : ''}`}
+                    className={`icon-button tag-button ${editorOpen ? 'is-active' : ''}`}
                     aria-label={t('タグを編集')}
                     title={t('タグを編集')}
+                    aria-expanded={editorOpen}
+                    aria-controls={editorOpen ? editorId : undefined}
                     onClick={() =>
                       setTagEditorId((current) =>
                         current === meeting.id ? null : meeting.id,
@@ -149,19 +168,28 @@ export function MeetingTable({
                   </button>
                 </span>
               </div>
-              {tagEditorId === meeting.id ? (
-                <MeetingTagEditor
-                  initialTags={meeting.tags}
-                  suggestions={tagSuggestions}
-                  onSave={async (tags) => {
-                    await onSetTags(meeting, tags);
-                    setTagEditorId(null);
-                  }}
-                  onCancel={() => setTagEditorId(null)}
-                />
+              {editorOpen ? (
+                <div
+                  className="meeting-tag-editor-row"
+                  id={editorId}
+                  role="row"
+                >
+                  <div role="cell">
+                    <MeetingTagEditor
+                      initialTags={meeting.tags}
+                      suggestions={tagSuggestions}
+                      onSave={async (tags) => {
+                        await onSetTags(meeting, tags);
+                        setTagEditorId(null);
+                      }}
+                      onCancel={() => setTagEditorId(null)}
+                    />
+                  </div>
+                </div>
               ) : null}
             </div>
-          ))
+            );
+          })
         )}
       </div>
     </section>
