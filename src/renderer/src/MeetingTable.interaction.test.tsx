@@ -67,6 +67,21 @@ describe('req_tag_001_meeting_table_tag_operations', () => {
     expect(calls[0].tags).toEqual(['Weekly', 'release']);
   });
 
+  it('saves a tag added with the add button', async () => {
+    const calls = renderTable();
+
+    fireEvent.click(screen.getByLabelText('タグを編集'));
+    fireEvent.change(screen.getByLabelText('タグ名'), {
+      target: { value: 'release' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '追加' }));
+    expect(screen.getByText('release')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0].tags).toEqual(['Weekly', 'release']);
+  });
+
   it('saves the remaining tags after removing a tag', async () => {
     const calls = renderTable();
 

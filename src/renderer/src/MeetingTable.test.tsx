@@ -78,6 +78,10 @@ describe('req_tag_001_meeting_table_tags', () => {
       `aria-controls="meeting-tags-${meeting.id}"`,
     );
     expect(html).toContain(`id="meeting-tags-${meeting.id}"`);
+    expect(html).toContain(
+      `class="meeting-tag-editor-row" id="meeting-tags-${meeting.id}" role="row"`,
+    );
+    expect(html).toContain('role="cell"');
     expect(html).toContain('aria-label="タグ「Weekly」を削除"');
   });
 });
