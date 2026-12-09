@@ -103,6 +103,7 @@ export type MeetingSummary = {
   translationLanguages: SummaryLanguage[];
   summaryLanguage: SummaryLanguage | null;
   pinned: boolean;
+  tags: string[];
   enhancedModels: ReuseModel[];
   hasRawTranscript: boolean;
   transcriptModels: ReuseModel[];

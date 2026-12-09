@@ -35,6 +35,7 @@ async function createMeeting(): Promise<MeetingSummary> {
     translationLanguages: [],
     summaryLanguage: 'ja',
     pinned: false,
+    tags: [],
     enhancedModels: [],
     hasRawTranscript: false,
     transcriptModels: [],
