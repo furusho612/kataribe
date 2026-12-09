@@ -5,40 +5,10 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { meetingSummary } from '../../../tests/helpers/meeting-fixture';
 import type { MeetingSummary } from '../../shared/types';
 import { I18nProvider } from './i18n';
 import { Sidebar } from './Sidebar';
-
-function meeting(
-  id: string,
-  tags: string[],
-  overrides: Partial<MeetingSummary> = {},
-): MeetingSummary {
-  return {
-    id,
-    title: id,
-    meetingDir: `/tmp/${id}`,
-    startedAt: '2026-10-29T05:00:00.000Z',
-    duration: 60,
-    status: 'summarized',
-    inputSource: 'both',
-    sampleRate: 48_000,
-    audioUrl: null,
-    chunkCount: 0,
-    hasTranscript: true,
-    hasSummary: true,
-    transcriptPartial: false,
-    translationLanguages: [],
-    summaryLanguage: 'ja',
-    pinned: false,
-    tags,
-    enhancedModels: [],
-    hasRawTranscript: false,
-    transcriptModels: [],
-    enhancementState: null,
-    ...overrides,
-  };
-}
 
 function render(
   meetings: MeetingSummary[],
@@ -65,10 +35,10 @@ function render(
 
 describe('req_tag_001_sidebar_tags', () => {
   const meetings = [
-    meeting('a', ['Meeting', 'release']),
-    meeting('b', ['meeting']),
-    meeting('c', []),
-    meeting('d', ['Meeting']),
+    meetingSummary({ id: 'a', tags: ['Meeting', 'release'] }),
+    meetingSummary({ id: 'b', tags: ['meeting'] }),
+    meetingSummary({ id: 'c', tags: [] }),
+    meetingSummary({ id: 'd', tags: ['Meeting'] }),
   ];
 
   it('renders tags with meeting counts', () => {
@@ -91,7 +61,7 @@ describe('req_tag_001_sidebar_tags', () => {
   });
 
   it('does not render the tag section when no meeting has tags', () => {
-    const html = render([meeting('d', [])], []);
+    const html = render([meetingSummary({ id: 'd', tags: [] })], []);
 
     expect(html).not.toContain('side-tag');
   });

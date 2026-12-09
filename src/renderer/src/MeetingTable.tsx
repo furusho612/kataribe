@@ -24,6 +24,7 @@ type MeetingTableProps = {
   onSetPinned: (meeting: MeetingSummary, pinned: boolean) => void;
   onSetTags: (meeting: MeetingSummary, tags: string[]) => Promise<void>;
   tagSuggestions: readonly MeetingTag[];
+  initialTagEditorId?: string | null;
   onDeleteMeeting: (meeting: MeetingSummary) => void;
 };
 
@@ -41,10 +42,13 @@ export function MeetingTable({
   onSetPinned,
   onSetTags,
   tagSuggestions,
+  initialTagEditorId = null,
   onDeleteMeeting,
 }: MeetingTableProps) {
   const { locale, t } = useI18n();
-  const [tagEditorId, setTagEditorId] = useState<string | null>(null);
+  const [tagEditorId, setTagEditorId] = useState<string | null>(
+    initialTagEditorId,
+  );
   return (
     <section className="meetings-panel" aria-labelledby="meetings-title">
       <div className="table-toolbar">
@@ -55,10 +59,18 @@ export function MeetingTable({
           </h1>
         </div>
         <div className="table-actions">
-          <button type="button" className="button button-secondary" onClick={onImportAudio}>
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={onImportAudio}
+          >
             {t('音声を取り込む')}
           </button>
-          <button type="button" className="button button-secondary" onClick={onRefresh}>
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={onRefresh}
+          >
             {t('再読み込み')}
           </button>
           <button
@@ -100,94 +112,98 @@ export function MeetingTable({
             const editorId = `meeting-tags-${meeting.id}`;
             const editorOpen = tagEditorId === meeting.id;
             return (
-            <div
-              className="meeting-row-group"
-              role="rowgroup"
-              key={meeting.id}
-            >
               <div
-                role="row"
-                className={`meeting-row ${selectedId === meeting.id ? 'is-selected' : ''}`}
+                className="meeting-row-group"
+                role="rowgroup"
+                key={meeting.id}
               >
-                <button
-                  type="button"
-                  className="meeting-row-main"
-                  onClick={() => onSelect(meeting)}
-                  data-testid={`meeting-${meeting.id}`}
-                >
-                  <span className="meeting-date">
-                    {formatMeetingDate(meeting.startedAt, locale)}
-                  </span>
-                  <span className="meeting-name-cell">
-                    <span className="meeting-name">
-                      {meeting.pinned ? <span className="pin-mark">★</span> : null}
-                      {meeting.title}
-                    </span>
-                    <MeetingTagChips tags={meeting.tags} limit={3} />
-                  </span>
-                  <span className="meeting-duration">
-                    {formatDuration(meeting.duration)}
-                  </span>
-                  <span className={`status-chip ${meetingStatusClass(meeting.status)}`}>
-                    {meetingStatusLabel(meeting.status, locale)}
-                  </span>
-                </button>
-                <span className="meeting-row-actions">
-                  <button
-                    type="button"
-                    className={`icon-button tag-button ${editorOpen ? 'is-active' : ''}`}
-                    aria-label={t('タグを編集')}
-                    title={t('タグを編集')}
-                    aria-expanded={editorOpen}
-                    aria-controls={editorOpen ? editorId : undefined}
-                    onClick={() =>
-                      setTagEditorId((current) =>
-                        current === meeting.id ? null : meeting.id,
-                      )
-                    }
-                  >
-                    #
-                  </button>
-                  <button
-                    type="button"
-                    className={`icon-button pin-button ${meeting.pinned ? 'is-pinned' : ''}`}
-                    aria-label={meeting.pinned ? t('Pin を解除') : t('Pin 止め')}
-                    title={meeting.pinned ? t('Pin を解除') : t('Pin 止め')}
-                    onClick={() => onSetPinned(meeting, !meeting.pinned)}
-                  >
-                    {meeting.pinned ? '★' : '☆'}
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-button delete-button"
-                    aria-label={t('会議を削除')}
-                    title={t('会議を削除')}
-                    onClick={() => onDeleteMeeting(meeting)}
-                  >
-                    ×
-                  </button>
-                </span>
-              </div>
-              {editorOpen ? (
                 <div
-                  className="meeting-tag-editor-row"
-                  id={editorId}
                   role="row"
+                  className={`meeting-row ${selectedId === meeting.id ? 'is-selected' : ''}`}
                 >
-                  <div role="cell">
-                    <MeetingTagEditor
-                      initialTags={meeting.tags}
-                      suggestions={tagSuggestions}
-                      onSave={async (tags) => {
-                        await onSetTags(meeting, tags);
-                        setTagEditorId(null);
-                      }}
-                      onCancel={() => setTagEditorId(null)}
-                    />
-                  </div>
+                  <button
+                    type="button"
+                    className="meeting-row-main"
+                    onClick={() => onSelect(meeting)}
+                    data-testid={`meeting-${meeting.id}`}
+                  >
+                    <span className="meeting-date">
+                      {formatMeetingDate(meeting.startedAt, locale)}
+                    </span>
+                    <span className="meeting-name-cell">
+                      <span className="meeting-name">
+                        {meeting.pinned ? (
+                          <span className="pin-mark">★</span>
+                        ) : null}
+                        {meeting.title}
+                      </span>
+                      <MeetingTagChips tags={meeting.tags} limit={3} />
+                    </span>
+                    <span className="meeting-duration">
+                      {formatDuration(meeting.duration)}
+                    </span>
+                    <span
+                      className={`status-chip ${meetingStatusClass(meeting.status)}`}
+                    >
+                      {meetingStatusLabel(meeting.status, locale)}
+                    </span>
+                  </button>
+                  <span className="meeting-row-actions">
+                    <button
+                      type="button"
+                      className={`icon-button tag-button ${editorOpen ? 'is-active' : ''}`}
+                      aria-label={t('タグを編集')}
+                      title={t('タグを編集')}
+                      aria-expanded={editorOpen}
+                      aria-controls={editorOpen ? editorId : undefined}
+                      onClick={() =>
+                        setTagEditorId((current) =>
+                          current === meeting.id ? null : meeting.id,
+                        )
+                      }
+                    >
+                      #
+                    </button>
+                    <button
+                      type="button"
+                      className={`icon-button pin-button ${meeting.pinned ? 'is-pinned' : ''}`}
+                      aria-label={meeting.pinned ? t('Pin を解除') : t('Pin 止め')}
+                      title={meeting.pinned ? t('Pin を解除') : t('Pin 止め')}
+                      onClick={() => onSetPinned(meeting, !meeting.pinned)}
+                    >
+                      {meeting.pinned ? '★' : '☆'}
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-button delete-button"
+                      aria-label={t('会議を削除')}
+                      title={t('会議を削除')}
+                      onClick={() => onDeleteMeeting(meeting)}
+                    >
+                      ×
+                    </button>
+                  </span>
                 </div>
-              ) : null}
-            </div>
+                {editorOpen ? (
+                  <div
+                    className="meeting-tag-editor-row"
+                    id={editorId}
+                    role="row"
+                  >
+                    <div role="cell">
+                      <MeetingTagEditor
+                        initialTags={meeting.tags}
+                        suggestions={tagSuggestions}
+                        onSave={async (tags) => {
+                          await onSetTags(meeting, tags);
+                          setTagEditorId(null);
+                        }}
+                        onCancel={() => setTagEditorId(null)}
+                      />
+                    </div>
+                  </div>
+                ) : null}
+              </div>
             );
           })
         )}

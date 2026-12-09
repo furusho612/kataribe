@@ -59,6 +59,7 @@ describe('req_tag_001_meeting_tag_editor', () => {
     expect(html).toContain('value="Design"');
     expect(html).toContain('value="urgent"');
     expect(html).toContain('Design (1)');
+    expect(html).toContain('aria-label="タグ「Weekly」を削除"');
     expect(html).not.toContain('value="Weekly"');
     expect(html).toContain('タグを入力');
     expect(html).toContain('>保存</button>');

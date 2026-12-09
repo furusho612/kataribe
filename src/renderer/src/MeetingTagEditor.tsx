@@ -2,12 +2,12 @@ import { useId, useState } from 'react';
 import {
   MAX_TAGS_PER_MEETING,
   MAX_TAG_LENGTH,
-  normalizeTag,
   normalizeTags,
   tagKey,
-  validateMeetingTags,
   type MeetingTag,
+  type MeetingTagValidation,
 } from '../../shared/tags';
+import { addTagToDraft, mergePendingTag } from './tag-editor-state';
 import { errorText } from './recording-utils';
 import { useI18n } from './i18n';
 
@@ -75,10 +75,9 @@ export function MeetingTagEditor({
     (tag) => !draftKeys.has(tag.key),
   );
 
-  const validateDraft = (values: readonly string[]): string[] | null => {
-    const result = validateMeetingTags(values);
+  const showValidationError = (result: MeetingTagValidation) => {
     if (result.ok) {
-      return result.tags;
+      return;
     }
     setError(
       result.reason === 'too-long'
@@ -89,20 +88,15 @@ export function MeetingTagEditor({
             count: MAX_TAGS_PER_MEETING,
           }),
     );
-    return null;
   };
 
   const addTag = (value: string) => {
-    const tag = normalizeTag(value);
-    if (tag.length === 0) {
-      setInput('');
+    const result = addTagToDraft(draft, value);
+    if (!result.ok) {
+      showValidationError(result);
       return;
     }
-    const next = validateDraft([...draft, tag]);
-    if (next === null) {
-      return;
-    }
-    setDraft(next);
+    setDraft(result.tags);
     setInput('');
     setError(null);
   };
@@ -114,20 +108,16 @@ export function MeetingTagEditor({
   };
 
   const save = async () => {
-    const pending = normalizeTag(input);
-    const values =
-      pending.length > 0 && !draftKeys.has(tagKey(pending))
-        ? [...draft, pending]
-        : draft;
-    const tags = validateDraft(values);
-    if (tags === null) {
+    const result = mergePendingTag(draft, input);
+    if (!result.ok) {
+      showValidationError(result);
       return;
     }
-    setDraft(tags);
+    setDraft(result.tags);
     setInput('');
     setSaving(true);
     try {
-      await onSave(tags);
+      await onSave(result.tags);
       setError(null);
     } catch (reason: unknown) {
       setError(

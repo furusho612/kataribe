@@ -3,46 +3,56 @@
  * 対応する要求: REQ-TAG-001
  */
 import { describe, expect, it } from 'vitest';
+import { meetingSummary } from '../../../tests/helpers/meeting-fixture';
 import type { MeetingSummary } from '../../shared/types';
 import { filterMeetings, type MeetingFilter } from './meeting-filter';
 
-function meeting(
-  id: string,
-  startedAt: string,
-  tags: string[],
-  status: MeetingSummary['status'] = 'summarized',
-): MeetingSummary {
-  return {
-    id,
-    title: id,
-    meetingDir: `/tmp/${id}`,
-    startedAt,
-    duration: 60,
-    status,
-    inputSource: 'both',
-    sampleRate: 48_000,
-    audioUrl: null,
-    chunkCount: 0,
-    hasTranscript: true,
-    hasSummary: true,
-    transcriptPartial: false,
-    translationLanguages: [],
-    summaryLanguage: 'ja',
-    pinned: false,
-    tags,
-    enhancedModels: [],
-    hasRawTranscript: false,
-    transcriptModels: [],
-    enhancementState: null,
-  };
-}
-
 const meetings = [
-  meeting('a', '2026-10-29T05:00:00.000Z', ['meeting', 'release']),
-  meeting('b', '2026-10-15T05:00:00.000Z', ['meeting'], 'transcribing'),
-  meeting('c', '2025-10-29T05:00:00.000Z', ['meeting']),
-  meeting('d', '2026-11-01T05:00:00.000Z', ['release'], 'error'),
-  meeting('e', 'invalid', ['meeting']),
+  meetingSummary({
+    id: 'a',
+    startedAt: '2026-10-29T05:00:00.000Z',
+    tags: ['meeting', 'release'],
+  }),
+  meetingSummary({
+    id: 'b',
+    startedAt: '2026-10-15T05:00:00.000Z',
+    tags: ['meeting'],
+    status: 'transcribing',
+  }),
+  meetingSummary({
+    id: 'c',
+    startedAt: '2025-10-29T05:00:00.000Z',
+    tags: ['meeting'],
+  }),
+  meetingSummary({
+    id: 'd',
+    startedAt: '2026-11-15T05:00:00.000Z',
+    tags: ['release'],
+    status: 'error',
+  }),
+  meetingSummary({
+    id: 'e',
+    startedAt: 'invalid',
+    tags: ['meeting'],
+  }),
+  meetingSummary({
+    id: 'f',
+    startedAt: '2026-12-01T05:00:00.000Z',
+    tags: ['ops'],
+    status: 'recording',
+  }),
+  meetingSummary({
+    id: 'g',
+    startedAt: '2026-12-02T05:00:00.000Z',
+    tags: ['ops'],
+    status: 'encoding',
+  }),
+  meetingSummary({
+    id: 'h',
+    startedAt: '2026-12-03T05:00:00.000Z',
+    tags: ['ops'],
+    status: 'enhancing',
+  }),
 ];
 
 function ids(filter: MeetingFilter, tags: string[]): string[] {
@@ -56,12 +66,14 @@ describe('req_tag_001_filter_meetings', () => {
   });
 
   it('combines the processing filter with tags', () => {
-    expect(ids('processing', [])).toEqual(['b']);
-    expect(ids('processing', ['meeting'])).toEqual(['b']);
+    expect(ids('processing', [])).toEqual(['b', 'g', 'h']);
+    expect(ids('processing', ['ops'])).toEqual(['g', 'h']);
     expect(ids('processing', ['release'])).toEqual([]);
   });
 
-  it('combines the error filter with tags', () => {
+  it('combines the recording and error filters with tags', () => {
+    expect(ids('recording', ['ops'])).toEqual(['f']);
+    expect(ids('recording', ['meeting'])).toEqual([]);
     expect(ids('error', ['release'])).toEqual(['d']);
     expect(ids('error', ['meeting'])).toEqual([]);
   });
@@ -74,9 +86,9 @@ describe('req_tag_001_filter_meetings', () => {
     expect(ids('month:2026-11', ['meeting'])).toEqual([]);
   });
 
-  it('excludes meetings without tags and ignores invalid dates in date filters', () => {
+  it('excludes meetings without tags and invalid dates from month filters', () => {
     expect(ids('all', ['release'])).toEqual(['a', 'd']);
-    expect(ids('year:2026', ['meeting'])).not.toContain('e');
+    expect(ids('month:2026-10', ['meeting'])).not.toContain('e');
   });
 
   it('returns no meeting when a selected tag does not exist', () => {

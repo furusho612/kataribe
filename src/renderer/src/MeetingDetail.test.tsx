@@ -5,6 +5,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { meetingSummary } from '../../../tests/helpers/meeting-fixture';
 import { DEFAULT_MEETING_TITLE } from '../../shared/title';
 import type {
   MeetingSummary,
@@ -13,30 +14,20 @@ import type {
 import { I18nProvider } from './i18n';
 import { MeetingDetail } from './MeetingDetail';
 
-const meeting: MeetingSummary = {
+const meeting: MeetingSummary = meetingSummary({
   id: '00000000-0000-4000-8000-000000000001',
   title: '週次定例',
   meetingDir: '/tmp/kataribe',
   startedAt: '2026-11-04T00:00:00.000Z',
-  duration: 60,
   status: 'transcribed',
-  inputSource: 'both',
-  sampleRate: 48_000,
   audioUrl:
     'kataribe-audio://meeting/00000000-0000-4000-8000-000000000001?v=1700000000000-1234',
   chunkCount: 1,
-  hasTranscript: true,
   hasSummary: false,
-  transcriptPartial: false,
-  translationLanguages: [],
   summaryLanguage: null,
-  pinned: false,
-  tags: [],
   enhancedModels: ['nemotronlabs'],
-  hasRawTranscript: false,
-  transcriptModels: [],
   enhancementState: 'succeeded',
-};
+});
 
 const processing: ProcessingState = {
   stage: null,
