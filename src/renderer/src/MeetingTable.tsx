@@ -24,6 +24,7 @@ type MeetingTableProps = {
   onSetPinned: (meeting: MeetingSummary, pinned: boolean) => void;
   onSetTags: (meeting: MeetingSummary, tags: string[]) => Promise<void>;
   tagSuggestions: readonly MeetingTag[];
+  tagEditingDisabled: boolean;
   initialTagEditorId?: string | null;
   onDeleteMeeting: (meeting: MeetingSummary) => void;
 };
@@ -42,6 +43,7 @@ export function MeetingTable({
   onSetPinned,
   onSetTags,
   tagSuggestions,
+  tagEditingDisabled,
   initialTagEditorId = null,
   onDeleteMeeting,
 }: MeetingTableProps) {
@@ -156,6 +158,7 @@ export function MeetingTable({
                       title={t('タグを編集')}
                       aria-expanded={editorOpen}
                       aria-controls={editorOpen ? editorId : undefined}
+                      disabled={tagEditingDisabled}
                       onClick={() =>
                         setTagEditorId((current) =>
                           current === meeting.id ? null : meeting.id,

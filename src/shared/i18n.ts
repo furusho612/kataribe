@@ -115,6 +115,7 @@ export const EN_MESSAGES = {
   '既存のタグ': 'Existing tags',
   '追加': 'Add',
   'タグ「{tag}」を削除': 'Remove tag "{tag}"',
+  '破棄して閉じる': 'Discard and close',
   'タグを保存しました。': 'Saved the tags.',
   'タグを保存できませんでした: {error}': 'Could not save the tags: {error}',
   'タグは {count} 文字以内で入力してください。':

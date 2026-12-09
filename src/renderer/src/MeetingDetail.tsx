@@ -169,6 +169,7 @@ export function MeetingDetail({
   const [speakerSaving, setSpeakerSaving] = useState(false);
   const [speakerError, setSpeakerError] = useState<string | null>(null);
   const [tagEditing, setTagEditing] = useState(false);
+  const [chatBusy, setChatBusy] = useState(false);
   const [summaryPaneWidth, setSummaryPaneWidth] = useState(
     readStoredSummaryPaneWidth,
   );
@@ -342,6 +343,7 @@ export function MeetingDetail({
     setSpeakerEditing(false);
     setSpeakerError(null);
     setTagEditing(false);
+    setChatBusy(false);
     setError(null);
     setNotice(null);
     setPeaks([]);
@@ -1089,7 +1091,7 @@ export function MeetingDetail({
             <button
               type="button"
               className="link-button"
-              disabled={processing.stage !== null}
+              disabled={processing.stage !== null || chatBusy}
               onClick={() => setTagEditing(true)}
             >
               {t('タグを編集')}
@@ -1487,6 +1489,7 @@ export function MeetingDetail({
                 transcript?.updatedAt ?? ''
               }|${summary?.generatedAt ?? ''}`}
               onOpenSettings={onOpenSettings}
+              onBusyChange={setChatBusy}
             />
           ) : null}
         </section>

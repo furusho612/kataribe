@@ -30,6 +30,7 @@ type TagCall = {
 
 function renderTable(
   save?: (target: MeetingSummary, tags: string[]) => Promise<void>,
+  tagEditingDisabled = false,
 ) {
   const calls: TagCall[] = [];
   render(
@@ -53,6 +54,7 @@ function renderTable(
           })
         }
         tagSuggestions={[]}
+        tagEditingDisabled={tagEditingDisabled}
         onDeleteMeeting={() => undefined}
       />
     </I18nProvider>,
@@ -65,6 +67,15 @@ afterEach(() => {
 });
 
 describe('req_tag_001_meeting_table_tag_operations', () => {
+  it('disables the tag edit action while editing is unavailable', () => {
+    renderTable(undefined, true);
+
+    expect(screen.getByLabelText('タグを編集')).toHaveProperty(
+      'disabled',
+      true,
+    );
+  });
+
   it('saves a tag as soon as it is added', async () => {
     const calls = renderTable();
 
@@ -80,6 +91,32 @@ describe('req_tag_001_meeting_table_tag_operations', () => {
     expect(screen.queryByRole('button', { name: '保存' })).toBeNull();
   });
 
+  it('saves a tag when Enter is pressed', async () => {
+    const calls = renderTable();
+
+    fireEvent.click(screen.getByLabelText('タグを編集'));
+    const input = screen.getByLabelText('タグ名');
+    fireEvent.change(input, { target: { value: 'release' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0].tags).toEqual(['Weekly', 'release']);
+  });
+
+  it('saves pending input when the tag editor is toggled closed', async () => {
+    const calls = renderTable();
+
+    fireEvent.click(screen.getByLabelText('タグを編集'));
+    fireEvent.change(screen.getByLabelText('タグ名'), {
+      target: { value: 'release' },
+    });
+    fireEvent.click(screen.getByLabelText('タグを編集'));
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0].tags).toEqual(['Weekly', 'release']);
+    await waitFor(() => expect(screen.queryByLabelText('タグ名')).toBeNull());
+  });
+
   it('saves pending input when the editor is closed', async () => {
     const calls = renderTable();
 
@@ -88,6 +125,19 @@ describe('req_tag_001_meeting_table_tag_operations', () => {
       target: { value: 'release' },
     });
     fireEvent.click(screen.getByRole('button', { name: '閉じる' }));
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0].tags).toEqual(['Weekly', 'release']);
+    await waitFor(() => expect(screen.queryByLabelText('タグ名')).toBeNull());
+  });
+
+  it('saves pending input when Escape is pressed', async () => {
+    const calls = renderTable();
+
+    fireEvent.click(screen.getByLabelText('タグを編集'));
+    const input = screen.getByLabelText('タグ名');
+    fireEvent.change(input, { target: { value: 'release' } });
+    fireEvent.keyDown(input, { key: 'Escape' });
 
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0].tags).toEqual(['Weekly', 'release']);
@@ -129,6 +179,26 @@ describe('req_tag_001_meeting_table_tag_operations', () => {
     expect(screen.getByLabelText('タグ名')).toBeTruthy();
   });
 
+  it('discards unsaved input after a save failure', async () => {
+    let attempts = 0;
+    renderTable(async () => {
+      attempts += 1;
+      throw new Error('disk full');
+    });
+
+    fireEvent.click(screen.getByLabelText('タグを編集'));
+    fireEvent.change(screen.getByLabelText('タグ名'), {
+      target: { value: 'release' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '追加' }));
+    await waitFor(() => expect(attempts).toBe(1));
+
+    fireEvent.click(screen.getByRole('button', { name: '破棄して閉じる' }));
+
+    await waitFor(() => expect(screen.queryByLabelText('タグ名')).toBeNull());
+    expect(attempts).toBe(1);
+  });
+
   it('disables editing while the save is in progress', async () => {
     let resolveSave: (() => void) | null = null;
     const pending = new Promise<void>((resolve) => {
@@ -146,6 +216,14 @@ describe('req_tag_001_meeting_table_tag_operations', () => {
 
     await waitFor(() => expect(screen.getByRole('status')).toBeTruthy());
     expect(screen.getByLabelText('タグ名')).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: '追加' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    expect(screen.getByLabelText('タグ「Weekly」を削除')).toHaveProperty(
+      'disabled',
+      true,
+    );
     expect(screen.getByRole('button', { name: '閉じる' })).toHaveProperty(
       'disabled',
       true,
@@ -158,6 +236,21 @@ describe('req_tag_001_meeting_table_tag_operations', () => {
 
     await waitFor(() =>
       expect(screen.getByLabelText('タグ名')).toHaveProperty('disabled', false),
+    );
+    expect(screen.getByLabelText('タグ「Weekly」を削除')).toHaveProperty(
+      'disabled',
+      false,
+    );
+    expect(screen.getByRole('button', { name: '閉じる' })).toHaveProperty(
+      'disabled',
+      false,
+    );
+    fireEvent.change(screen.getByLabelText('タグ名'), {
+      target: { value: 'release-2' },
+    });
+    expect(screen.getByRole('button', { name: '追加' })).toHaveProperty(
+      'disabled',
+      false,
     );
   });
 });

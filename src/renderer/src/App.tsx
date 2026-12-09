@@ -577,6 +577,12 @@ export default function App({
               onSetPinned={(meeting, pinned) => void setMeetingPinned(meeting, pinned)}
               onSetTags={setMeetingTags}
               tagSuggestions={tagSuggestions}
+              tagEditingDisabled={
+                processing.stage !== null ||
+                recorder.appState.status === 'recording' ||
+                recorder.appState.status === 'starting' ||
+                recorder.appState.status === 'stopping'
+              }
               onDeleteMeeting={(meeting) => void deleteMeeting(meeting)}
             />
           ) : null}

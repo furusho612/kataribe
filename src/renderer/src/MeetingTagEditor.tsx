@@ -1,14 +1,10 @@
-import { useId, useRef, useState } from 'react';
+import { type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import {
-  MAX_TAGS_PER_MEETING,
-  MAX_TAG_LENGTH,
   normalizeTags,
   tagKey,
   type MeetingTag,
-  type MeetingTagValidation,
 } from '../../shared/tags';
-import { addTagToDraft, mergePendingTag } from './tag-editor-state';
-import { errorText } from './recording-utils';
+import { useMeetingTagEditor } from './use-meeting-tag-editor';
 import { useI18n } from './i18n';
 
 type MeetingTagChipsProps = {
@@ -16,13 +12,6 @@ type MeetingTagChipsProps = {
   limit?: number;
   emptyLabel?: string;
 };
-
-function tagsEqual(left: readonly string[], right: readonly string[]): boolean {
-  return (
-    left.length === right.length &&
-    left.every((tag, index) => tagKey(tag) === tagKey(right[index]))
-  );
-}
 
 /**
  * 会議に付いたタグを読み取り専用のチップとして表示する。
@@ -54,6 +43,187 @@ export function MeetingTagChips({
   );
 }
 
+type TagDraftChipsProps = {
+  draft: readonly string[];
+  saving: boolean;
+  onRemove: (tag: string) => void;
+};
+
+function TagDraftChips({ draft, saving, onRemove }: TagDraftChipsProps) {
+  const { t } = useI18n();
+  if (draft.length === 0) {
+    return (
+      <div className="tag-editor-chips">
+        <span className="tag-empty">{t('会議にタグはありません。')}</span>
+      </div>
+    );
+  }
+  return (
+    <div className="tag-editor-chips">
+      {draft.map((tag) => (
+        <span className="tag-chip" key={tagKey(tag)}>
+          {tag}
+          <button
+            type="button"
+            className="tag-remove"
+            aria-label={t('タグ「{tag}」を削除', { tag })}
+            title={t('タグ「{tag}」を削除', { tag })}
+            disabled={saving}
+            onClick={() => onRemove(tag)}
+          >
+            ×
+          </button>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+type TagInputControlsProps = {
+  input: string;
+  saving: boolean;
+  suggestions: readonly MeetingTag[];
+  listId: string;
+  onInputChange: (value: string) => void;
+  onAdd: () => void;
+  onClose: () => void;
+  onDiscard: () => void;
+  hasError: boolean;
+};
+
+function TagInputControls({
+  input,
+  saving,
+  suggestions,
+  listId,
+  onInputChange,
+  onAdd,
+  onClose,
+  onDiscard,
+  hasError,
+}: TagInputControlsProps) {
+  const { t } = useI18n();
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      onAdd();
+    }
+    if (event.key === 'Escape') {
+      onClose();
+    }
+  };
+  return (
+    <div className="tag-editor-input">
+      <input
+        className="setting-input"
+        value={input}
+        list={listId}
+        placeholder={t('タグを入力')}
+        aria-label={t('タグ名')}
+        disabled={saving}
+        onChange={(event) => onInputChange(event.target.value)}
+        onKeyDown={onKeyDown}
+      />
+      <datalist id={listId}>
+        {suggestions.map((tag) => (
+          <option value={tag.label} key={tag.key} />
+        ))}
+      </datalist>
+      <button
+        type="button"
+        className="button button-secondary"
+        disabled={saving || input.trim().length === 0}
+        onClick={onAdd}
+      >
+        {t('追加')}
+      </button>
+      <button
+        type="button"
+        className="button button-secondary"
+        disabled={saving}
+        onClick={onClose}
+      >
+        {t('閉じる')}
+      </button>
+      {hasError ? (
+        <button
+          type="button"
+          className="button button-secondary"
+          disabled={saving}
+          onClick={onDiscard}
+        >
+          {t('破棄して閉じる')}
+        </button>
+      ) : null}
+      {saving ? (
+        <span className="tag-editor-status muted" role="status">
+          {t('保存中...')}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+type TagEditorViewProps = {
+  draft: readonly string[];
+  input: string;
+  saving: boolean;
+  error: string | null;
+  suggestions: readonly MeetingTag[];
+  listId: string;
+  onInputChange: (value: string) => void;
+  onAdd: () => void;
+  onRemove: (tag: string) => void;
+  onClose: () => void;
+  onDiscard: () => void;
+};
+
+function TagEditorView({
+  draft,
+  input,
+  saving,
+  error,
+  suggestions,
+  listId,
+  onInputChange,
+  onAdd,
+  onRemove,
+  onClose,
+  onDiscard,
+}: TagEditorViewProps) {
+  const { t } = useI18n();
+  return (
+    <div className="tag-editor">
+      <TagDraftChips draft={draft} saving={saving} onRemove={onRemove} />
+      <TagInputControls
+        input={input}
+        saving={saving}
+        suggestions={suggestions}
+        listId={listId}
+        onInputChange={onInputChange}
+        onAdd={onAdd}
+        onClose={onClose}
+        onDiscard={onDiscard}
+        hasError={error !== null}
+      />
+      {suggestions.length > 0 ? (
+        <span className="tag-editor-hint muted">
+          {t('既存のタグ')}:{' '}
+          {suggestions
+            .slice(0, 8)
+            .map((tag) => `${tag.label} (${tag.count})`)
+            .join(', ')}
+        </span>
+      ) : null}
+      {error ? (
+        <p className="alert alert-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 type MeetingTagEditorProps = {
   initialTags: readonly string[];
   suggestions: readonly MeetingTag[];
@@ -70,190 +240,25 @@ export function MeetingTagEditor({
   onSave,
   onClose,
 }: MeetingTagEditorProps) {
-  const { t } = useI18n();
-  const listId = useId();
-  const [draft, setDraft] = useState<string[]>(() => normalizeTags(initialTags));
-  const [input, setInput] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [dirty, setDirty] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const savingRef = useRef(false);
-
-  const draftKeys = new Set(draft.map(tagKey));
-  const availableSuggestions = suggestions.filter(
-    (tag) => !draftKeys.has(tag.key),
+  const editor = useMeetingTagEditor(
+    initialTags,
+    suggestions,
+    onSave,
+    onClose,
   );
-
-  const showValidationError = (result: MeetingTagValidation) => {
-    if (result.ok) {
-      return;
-    }
-    setError(
-      result.reason === 'too-long'
-        ? t('タグは {count} 文字以内で入力してください。', {
-            count: MAX_TAG_LENGTH,
-          })
-        : t('タグは 1 つの会議に {count} 個まで付けられます。', {
-            count: MAX_TAGS_PER_MEETING,
-          }),
-    );
-  };
-
-  const persist = async (nextTags: string[]): Promise<boolean> => {
-    if (savingRef.current) {
-      return false;
-    }
-    savingRef.current = true;
-    setDraft(nextTags);
-    setDirty(true);
-    setSaving(true);
-    setError(null);
-    try {
-      await onSave(nextTags);
-      setDirty(false);
-      return true;
-    } catch (reason: unknown) {
-      setError(
-        t('タグを保存できませんでした: {error}', { error: errorText(reason) }),
-      );
-      return false;
-    } finally {
-      savingRef.current = false;
-      setSaving(false);
-    }
-  };
-
-  const addTag = async (value: string) => {
-    if (savingRef.current) {
-      return;
-    }
-    const result = addTagToDraft(draft, value);
-    if (!result.ok) {
-      showValidationError(result);
-      return;
-    }
-    setInput('');
-    if (tagsEqual(draft, result.tags)) {
-      setError(null);
-      return;
-    }
-    await persist(result.tags);
-  };
-
-  const removeTag = async (tag: string) => {
-    if (savingRef.current) {
-      return;
-    }
-    const key = tagKey(tag);
-    const next = draft.filter((value) => tagKey(value) !== key);
-    if (next.length === draft.length) {
-      return;
-    }
-    await persist(next);
-  };
-
-  const close = async () => {
-    if (savingRef.current) {
-      return;
-    }
-    const result = mergePendingTag(draft, input);
-    if (!result.ok) {
-      showValidationError(result);
-      return;
-    }
-    if (!tagsEqual(draft, result.tags) || dirty) {
-      const saved = await persist(result.tags);
-      if (!saved) {
-        return;
-      }
-    }
-    setInput('');
-    onClose();
-  };
-
   return (
-    <div className="tag-editor">
-      <div className="tag-editor-chips">
-        {draft.length === 0 ? (
-          <span className="tag-empty">{t('会議にタグはありません。')}</span>
-        ) : (
-          draft.map((tag) => (
-            <span className="tag-chip" key={tagKey(tag)}>
-              {tag}
-              <button
-                type="button"
-                className="tag-remove"
-                aria-label={t('タグ「{tag}」を削除', { tag })}
-                title={t('タグ「{tag}」を削除', { tag })}
-                disabled={saving}
-                onClick={() => void removeTag(tag)}
-              >
-                ×
-              </button>
-            </span>
-          ))
-        )}
-      </div>
-      <div className="tag-editor-input">
-        <input
-          className="setting-input"
-          value={input}
-          list={listId}
-          placeholder={t('タグを入力')}
-          aria-label={t('タグ名')}
-          disabled={saving}
-          onChange={(event) => setInput(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') {
-              event.preventDefault();
-              void addTag(input);
-            }
-            if (event.key === 'Escape') {
-              void close();
-            }
-          }}
-        />
-        <datalist id={listId}>
-          {availableSuggestions.map((tag) => (
-            <option value={tag.label} key={tag.key} />
-          ))}
-        </datalist>
-        <button
-          type="button"
-          className="button button-secondary"
-          disabled={saving || input.trim().length === 0}
-          onClick={() => void addTag(input)}
-        >
-          {t('追加')}
-        </button>
-        <button
-          type="button"
-          className="button button-secondary"
-          disabled={saving}
-          onClick={() => void close()}
-        >
-          {t('閉じる')}
-        </button>
-        {saving ? (
-          <span className="tag-editor-status muted" role="status">
-            {t('保存中...')}
-          </span>
-        ) : null}
-      </div>
-      {availableSuggestions.length > 0 ? (
-        <span className="tag-editor-hint muted">
-          {t('既存のタグ')}:{' '}
-          {availableSuggestions
-            .slice(0, 8)
-            .map((tag) => `${tag.label} (${tag.count})`)
-            .join(', ')}
-        </span>
-      ) : null}
-      {error ? (
-        <p className="alert alert-error" role="alert">
-          {error}
-        </p>
-      ) : null}
-    </div>
+    <TagEditorView
+      draft={editor.draft}
+      input={editor.input}
+      saving={editor.saving}
+      error={editor.error}
+      suggestions={editor.suggestions}
+      listId={editor.listId}
+      onInputChange={editor.setInput}
+      onAdd={editor.add}
+      onRemove={editor.remove}
+      onClose={editor.close}
+      onDiscard={editor.discard}
+    />
   );
 }
