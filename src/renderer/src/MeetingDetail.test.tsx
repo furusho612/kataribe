@@ -1,6 +1,6 @@
 /**
  * 会議詳細が meta.json の強調音声の有無から再生の選択肢を作ることを検証する。
- * 対応する要求: REQ-ENHANCE-001
+ * 対応する要求: REQ-ENHANCE-001、REQ-TAG-001
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -31,6 +31,7 @@ const meeting: MeetingSummary = {
   translationLanguages: [],
   summaryLanguage: null,
   pinned: false,
+  tags: [],
   enhancedModels: ['nemotronlabs'],
   hasRawTranscript: false,
   transcriptModels: [],
@@ -59,6 +60,7 @@ function render(value: MeetingSummary = meeting): string {
         transcriptionEngine: 'whisper-cpp',
         enhanceBeforeTranscription: false,
         chatWebSearchDefault: false,
+        tagSuggestions: [],
         initialSeekSeconds: null,
         onUpdateSettings: async () => undefined,
         onBack: () => undefined,
@@ -88,6 +90,13 @@ describe('MeetingDetail audio choices', () => {
   it('shows the chat tab', () => {
     const html = render();
     expect(html).toContain('>チャット</button>');
+  });
+
+  it('shows the saved tags and the tag edit action', () => {
+    const html = render({ ...meeting, tags: ['Weekly', 'release'] });
+    expect(html).toContain('>Weekly</span>');
+    expect(html).toContain('>release</span>');
+    expect(html).toContain('>タグを編集</button>');
   });
 
   it('shows the summary pane resizer with the default width', () => {

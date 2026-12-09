@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import type { MeetingSummary } from '../../shared/types';
 import { useI18n } from './i18n';
+import { MeetingTagChips, MeetingTagEditor } from './MeetingTagEditor';
 import {
   formatDuration,
   formatMeetingDate,
@@ -18,6 +20,8 @@ type MeetingTableProps = {
   onToggleRecording: () => void;
   onImportAudio: () => void;
   onSetPinned: (meeting: MeetingSummary, pinned: boolean) => void;
+  onSetTags: (meeting: MeetingSummary, tags: string[]) => Promise<void>;
+  tagSuggestions: readonly string[];
   onDeleteMeeting: (meeting: MeetingSummary) => void;
 };
 
@@ -32,9 +36,12 @@ export function MeetingTable({
   onToggleRecording,
   onImportAudio,
   onSetPinned,
+  onSetTags,
+  tagSuggestions,
   onDeleteMeeting,
 }: MeetingTableProps) {
   const { locale, t } = useI18n();
+  const [tagEditorId, setTagEditorId] = useState<string | null>(null);
   return (
     <section className="meetings-panel" aria-labelledby="meetings-title">
       <div className="table-toolbar">
@@ -80,51 +87,79 @@ export function MeetingTable({
           </div>
         ) : (
           meetings.map((meeting) => (
-            <div
-              role="row"
-              className={`meeting-row ${selectedId === meeting.id ? 'is-selected' : ''}`}
-              key={meeting.id}
-            >
-              <button
-                type="button"
-                className="meeting-row-main"
-                onClick={() => onSelect(meeting)}
-                data-testid={`meeting-${meeting.id}`}
+            <div className="meeting-row-group" key={meeting.id}>
+              <div
+                role="row"
+                className={`meeting-row ${selectedId === meeting.id ? 'is-selected' : ''}`}
               >
-                <span className="meeting-date">
-                  {formatMeetingDate(meeting.startedAt, locale)}
-                </span>
-                <span className="meeting-name">
-                  {meeting.pinned ? <span className="pin-mark">★</span> : null}
-                  {meeting.title}
-                </span>
-                <span className="meeting-duration">
-                  {formatDuration(meeting.duration)}
-                </span>
-                <span className={`status-chip ${meetingStatusClass(meeting.status)}`}>
-                  {meetingStatusLabel(meeting.status, locale)}
-                </span>
-              </button>
-              <span className="meeting-row-actions">
                 <button
                   type="button"
-                  className={`icon-button pin-button ${meeting.pinned ? 'is-pinned' : ''}`}
-                  aria-label={meeting.pinned ? t('Pin を解除') : t('Pin 止め')}
-                  title={meeting.pinned ? t('Pin を解除') : t('Pin 止め')}
-                  onClick={() => onSetPinned(meeting, !meeting.pinned)}
+                  className="meeting-row-main"
+                  onClick={() => onSelect(meeting)}
+                  data-testid={`meeting-${meeting.id}`}
                 >
-                  {meeting.pinned ? '★' : '☆'}
+                  <span className="meeting-date">
+                    {formatMeetingDate(meeting.startedAt, locale)}
+                  </span>
+                  <span className="meeting-name-cell">
+                    <span className="meeting-name">
+                      {meeting.pinned ? <span className="pin-mark">★</span> : null}
+                      {meeting.title}
+                    </span>
+                    <MeetingTagChips tags={meeting.tags} limit={3} />
+                  </span>
+                  <span className="meeting-duration">
+                    {formatDuration(meeting.duration)}
+                  </span>
+                  <span className={`status-chip ${meetingStatusClass(meeting.status)}`}>
+                    {meetingStatusLabel(meeting.status, locale)}
+                  </span>
                 </button>
-                <button
-                  type="button"
-                  className="icon-button delete-button"
-                  aria-label={t('会議を削除')}
-                  title={t('会議を削除')}
-                  onClick={() => onDeleteMeeting(meeting)}
-                >
-                  ×
-                </button>
-              </span>
+                <span className="meeting-row-actions">
+                  <button
+                    type="button"
+                    className={`icon-button tag-button ${tagEditorId === meeting.id ? 'is-active' : ''}`}
+                    aria-label={t('タグを編集')}
+                    title={t('タグを編集')}
+                    onClick={() =>
+                      setTagEditorId((current) =>
+                        current === meeting.id ? null : meeting.id,
+                      )
+                    }
+                  >
+                    #
+                  </button>
+                  <button
+                    type="button"
+                    className={`icon-button pin-button ${meeting.pinned ? 'is-pinned' : ''}`}
+                    aria-label={meeting.pinned ? t('Pin を解除') : t('Pin 止め')}
+                    title={meeting.pinned ? t('Pin を解除') : t('Pin 止め')}
+                    onClick={() => onSetPinned(meeting, !meeting.pinned)}
+                  >
+                    {meeting.pinned ? '★' : '☆'}
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-button delete-button"
+                    aria-label={t('会議を削除')}
+                    title={t('会議を削除')}
+                    onClick={() => onDeleteMeeting(meeting)}
+                  >
+                    ×
+                  </button>
+                </span>
+              </div>
+              {tagEditorId === meeting.id ? (
+                <MeetingTagEditor
+                  initialTags={meeting.tags}
+                  suggestions={tagSuggestions}
+                  onSave={async (tags) => {
+                    await onSetTags(meeting, tags);
+                    setTagEditorId(null);
+                  }}
+                  onCancel={() => setTagEditorId(null)}
+                />
+              ) : null}
             </div>
           ))
         )}

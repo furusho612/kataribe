@@ -22,6 +22,12 @@ import {
   validateSpeakerNames,
 } from '../shared/speakers';
 import {
+  MAX_TAGS_PER_MEETING,
+  MAX_TAG_LENGTH,
+  normalizeTags,
+  validateMeetingTags,
+} from '../shared/tags';
+import {
   CLEANED_TRANSCRIPT_FILE,
   cleanedTranscriptPath,
   hashTranscriptBody,
@@ -349,6 +355,13 @@ export class MeetingStore {
                 ? meta.summary_language
                 : null,
             pinned: meta.pinned === true,
+            tags: normalizeTags(
+              Array.isArray(meta.tags)
+                ? meta.tags.filter(
+                    (value): value is string => typeof value === 'string',
+                  )
+                : [],
+            ),
             enhancedModels: reuseModelsFrom(meta.enhancement?.savedAudioModels),
             hasRawTranscript: meta.enhancement?.hasRawTranscript === true,
             transcriptModels: reuseModelsFrom(meta.enhancement?.transcriptModels),
@@ -739,6 +752,40 @@ export class MeetingStore {
       } else {
         delete meta.pinned;
         delete meta.pinned_at;
+      }
+    });
+    const updated = await this.find(meetingId);
+    if (!updated) {
+      throw new Error(t('会議の更新後に会議が見つかりません。'));
+    }
+    return updated;
+  }
+
+  async setTags(meetingId: string, rawTags: readonly string[]): Promise<MeetingSummary> {
+    const meeting = await this.find(meetingId);
+    if (!meeting) {
+      throw new Error(t('会議が見つかりません。'));
+    }
+    const validation = validateMeetingTags(rawTags);
+    if (!validation.ok) {
+      if (validation.reason === 'too-long') {
+        throw new Error(
+          t('タグは {count} 文字以内で入力してください。', {
+            count: MAX_TAG_LENGTH,
+          }),
+        );
+      }
+      throw new Error(
+        t('タグは 1 つの会議に {count} 個まで付けられます。', {
+          count: MAX_TAGS_PER_MEETING,
+        }),
+      );
+    }
+    await updateMeetingMeta(join(meeting.meetingDir, 'meta.json'), (meta) => {
+      if (validation.tags.length === 0) {
+        delete meta.tags;
+      } else {
+        meta.tags = validation.tags;
       }
     });
     const updated = await this.find(meetingId);

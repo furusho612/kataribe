@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_APP_SETTINGS } from '../../shared/settings';
 import { formatSaveLocationSyncWarning } from '../../shared/i18n';
+import {
+  collectMeetingTags,
+  filterMeetingsByTags,
+} from '../../shared/tags';
 import type {
   AppInfo,
   AppSettings,
@@ -59,6 +63,7 @@ export default function App({
   const [todosError, setTodosError] = useState<string | null>(null);
   const [view, setView] = useState<View>('meetings');
   const [filter, setFilter] = useState<MeetingFilter>('all');
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [selectedMeetingId, setSelectedMeetingId] = useState<string | null>(null);
   const [detailSeekSeconds, setDetailSeekSeconds] = useState<number | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -306,40 +311,60 @@ export default function App({
   }, [t]);
 
   const filteredMeetings = useMemo(() => {
-    switch (filter) {
-      case 'processing':
-        return meetings.filter(
-          (meeting) =>
-            meeting.status === 'encoding' ||
-            meeting.status === 'enhancing' ||
-            meeting.status === 'transcribing',
-        );
-      case 'error':
-        return meetings.filter((meeting) => meeting.status === 'error');
-      case 'recording':
-        return meetings.filter((meeting) => meeting.status === 'recording');
-      case 'all':
-        return meetings;
-      default: {
-        if (filter.startsWith('month:')) {
-          const key = filter.slice('month:'.length);
-          return meetings.filter((meeting) => {
-            const date = new Date(meeting.startedAt);
-            if (!Number.isFinite(date.getTime())) {
-              return false;
-            }
-            const month = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-            return month === key;
-          });
+    const byFilter = (() => {
+      switch (filter) {
+        case 'processing':
+          return meetings.filter(
+            (meeting) =>
+              meeting.status === 'encoding' ||
+              meeting.status === 'enhancing' ||
+              meeting.status === 'transcribing',
+          );
+        case 'error':
+          return meetings.filter((meeting) => meeting.status === 'error');
+        case 'recording':
+          return meetings.filter((meeting) => meeting.status === 'recording');
+        case 'all':
+          return meetings;
+        default: {
+          if (filter.startsWith('month:')) {
+            const key = filter.slice('month:'.length);
+            return meetings.filter((meeting) => {
+              const date = new Date(meeting.startedAt);
+              if (!Number.isFinite(date.getTime())) {
+                return false;
+              }
+              const month = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+              return month === key;
+            });
+          }
+          const year = filter.slice('year:'.length);
+          return meetings.filter(
+            (meeting) =>
+              meeting.startedAt.length >= 4 &&
+              meeting.startedAt.slice(0, 4) === year,
+          );
         }
-        const year = filter.slice('year:'.length);
-        return meetings.filter(
-          (meeting) =>
-            meeting.startedAt.length >= 4 && meeting.startedAt.slice(0, 4) === year,
-        );
       }
-    }
-  }, [filter, meetings]);
+    })();
+    return filterMeetingsByTags(byFilter, selectedTags);
+  }, [filter, meetings, selectedTags]);
+
+  const tagSuggestions = useMemo(
+    () => collectMeetingTags(meetings).map((tag) => tag.label),
+    [meetings],
+  );
+
+  useEffect(() => {
+    const available = new Set(
+      collectMeetingTags(meetings).map((tag) => tag.key),
+    );
+    setSelectedTags((current) =>
+      current.every((key) => available.has(key))
+        ? current
+        : current.filter((key) => available.has(key)),
+    );
+  }, [meetings]);
 
   const selectedMeeting =
     meetings.find((meeting) => meeting.id === selectedMeetingId) ?? null;
@@ -374,6 +399,7 @@ export default function App({
       setInfo(result.info);
       setSettings(result.settings);
       setFilter('all');
+      setSelectedTags([]);
       setSelectedMeetingId(null);
       setView('meetings');
       setSearchQuery('');
@@ -494,6 +520,25 @@ export default function App({
     }
   };
 
+  const setMeetingTags = async (
+    meeting: MeetingSummary,
+    tags: string[],
+  ): Promise<void> => {
+    const updated = await window.kataribe.setMeetingTags(meeting.id, tags);
+    setMeetings((current) =>
+      current.map((entry) => (entry.id === updated.id ? updated : entry)),
+    );
+  };
+
+  const toggleTag = (key: string) => {
+    setSelectedTags((current) =>
+      current.includes(key)
+        ? current.filter((value) => value !== key)
+        : [...current, key],
+    );
+    setView('meetings');
+  };
+
   const deleteMeeting = async (meeting: MeetingSummary) => {
     if (
       !window.confirm(
@@ -536,11 +581,13 @@ export default function App({
           meetings={meetings}
           view={view}
           filter={filter}
+          selectedTags={selectedTags}
           todoCount={todos.filter((todo) => !todo.checked).length}
           onFilter={(next) => {
             setFilter(next);
             setView('meetings');
           }}
+          onToggleTag={toggleTag}
           onOpenTodos={() => setView('todos')}
           onOpenRecording={() => setView('recording')}
           onOpenSettings={() => setView('settings')}
@@ -562,6 +609,8 @@ export default function App({
               onToggleRecording={toggleRecording}
               onImportAudio={() => void importAudio()}
               onSetPinned={(meeting, pinned) => void setMeetingPinned(meeting, pinned)}
+              onSetTags={setMeetingTags}
+              tagSuggestions={tagSuggestions}
               onDeleteMeeting={(meeting) => void deleteMeeting(meeting)}
             />
           ) : null}
@@ -595,6 +644,7 @@ export default function App({
               transcriptionEngine={settings.transcriptionEngine}
               enhanceBeforeTranscription={settings.enhanceBeforeTranscription}
               chatWebSearchDefault={settings.chatWebSearchDefault}
+              tagSuggestions={tagSuggestions}
               initialSeekSeconds={detailSeekSeconds}
               onUpdateSettings={(patch) => updateSettings(patch)}
               onBack={() => setView('meetings')}
