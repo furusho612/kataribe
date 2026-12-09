@@ -24,6 +24,7 @@ mp3 のビットレート設定、会議ごとの要約言語、検索結果か�
 UI の表示言語は日本語と英語から選べます。
 全会議の ToDo 一覧と、要約の再生成前の警告にも対応しています。
 要約後の会議チャット、相槌と擬音を除いた文字起こしの保存、API キー不要の Web 検索にも対応しています。
+会議への複数タグの付与と、サイドバーのタグ一覧による絞り込みにも対応しています。
 GitHub Releases で Developer ID 署名と公証なしの開発版 DMG（arm64）を配布しています。アプリは ad-hoc 署名します。
 この README の初期セットアップ手順は、録音機能を使う利用者向けです。
 
@@ -267,8 +268,10 @@ OpenAI のモデルは `whisper-1` を既定とし、`gpt-4o-transcribe` と `gp
 
 会議一覧と会議詳細の波形プレイヤーは実装済みです。
 会議一覧の「音声を取り込む」から既存の mp3 / wav を文字起こしできます。
-会議一覧の各行から Pin 止めと削除ができます。Pin 止めした会議は一覧の先頭に表示されます。削除は確認ダイアログを出し、音声、文字起こし、要約、メタデータをまとめて削除します。
+会議一覧の各行から Pin 止め、タグの編集、削除ができます。Pin 止めした会議は一覧の先頭に表示されます。削除は確認ダイアログを出し、音声、文字起こし、要約、メタデータをまとめて削除します。
+会議詳細のタイトルの下からもタグを編集できます。タグは自由入力で、既存のタグを候補として表示します。
 サイドバーは年 -> 月の階層で会議を絞り込めます。
+サイドバーのタグ一覧では、タグごとの会議数を確認でき、複数のタグを選ぶと、選択したすべてのタグを持つ会議に絞り込めます。タグの絞り込みは年、月、状態の絞り込みと同時に適用されます。
 会議一覧上部の検索欄から、タイトル、文字起こし、翻訳、要約を横断検索できます。検索結果にタイムスタンプがある場合は、音声プレイヤーの該当位置から再生できます。
 会議詳細のタイトル横の「タイトルを編集」からタイトルを変更できます。タイトルを変更すると会議フォルダ名と Markdown の front matter も更新します。
 タイトルが未入力の会議は、要約生成時に LLM が内容からタイトルを付けます。
@@ -282,7 +285,7 @@ OpenAI のモデルは `whisper-1` を既定とし、`gpt-4o-transcribe` と `gp
 保存先は「設定 > 一般」から変更できます。既存の会議フォルダは移動しません。
 保存先を iCloud Drive などの同期フォルダにすると、最終成果物と処理中の `audio.wav` が端末外に同期されます。
 入力ソース、保存先、モデル、文字起こしエンジン、OpenAI のモデル、話者分離、LLM プロファイル（ID、Provider、エンドポイント URL、モデル、既定のプロファイル）、要約前の相槌と擬音の除去、会議チャットの Web 検索の既定値、出力言語、UI の言語、クリッピング警告、無音検出の設定は `~/Library/Application Support/Kataribe/settings.json` に保存します。
-会議一覧と全文検索の索引は `~/Library/Application Support/Kataribe/index/` の SQLite に保存し、会議フォルダから再構築できます。
+会議のタグは会議フォルダの `meta.json` の `tags` に保存します。会議一覧と全文検索の索引は `~/Library/Application Support/Kataribe/index/` の SQLite に保存し、会議フォルダから再構築できます。
 API キーは `~/Library/Application Support/Kataribe/config.json` に暗号化して保存します。
 BlackHole 2ch のセットアップ手順は、設定画面から README を開いて確認できます。
 
@@ -442,7 +445,7 @@ OpenAI の文字起こし API を選んだ場合だけ、送信のたびに確�
 
 Issue は番号の小さい順に進めます。
 アプリ基盤の [issue 0009](docs/issues/closed/0009-feat-electron-app-foundation.md)、録音中核の [issue 0010](docs/issues/closed/0010-feat-recording-core.md)、メニューバーと画面の土台の [issue 0011](docs/issues/closed/0011-feat-app-shell-and-recording-ui.md)、デバイス消失と権限拒否の [issue 0012](docs/issues/closed/0012-feat-device-loss-and-permission-handling.md)、BlackHole 2ch の検出の [issue 0001](docs/issues/closed/0001-feat-blackhole-device-detection.md)、マイクのクリッピング警告の [issue 0004](docs/issues/closed/0004-feat-microphone-clipping-warning.md)、システム音声の無音検出の [issue 0002](docs/issues/closed/0002-feat-system-audio-silence-detection.md)、スリープ復帰の [issue 0003](docs/issues/closed/0003-feat-sleep-recovery.md)、回帰テストの [issue 0006](docs/issues/closed/0006-test-m0-regression-harness.md)、BlackHole のサポート資料の [issue 0007](docs/issues/closed/0007-docs-blackhole-license-and-support.md)、Multi-Output Device の自動作成の [issue 0008](docs/issues/closed/0008-feat-multi-output-device-auto-creation.md) は実装済みです。
-要約後の会議チャットの [issue 0033](docs/issues/closed/0033-feature-meeting-chat.md)、会議詳細の要約ペインの幅変更の [issue 0034](docs/issues/closed/0034-feature-resize-summary-pane.md)、自動タイトルの日付接頭辞の [issue 0035](docs/issues/closed/0035-bug-generated-title-missing-date-prefix.md) も実装済みです。
+要約後の会議チャットの [issue 0033](docs/issues/closed/0033-feature-meeting-chat.md)、会議詳細の要約ペインの幅変更の [issue 0034](docs/issues/closed/0034-feature-resize-summary-pane.md)、自動タイトルの日付接頭辞の [issue 0035](docs/issues/closed/0035-bug-generated-title-missing-date-prefix.md)、会議のタグ付けとタグによる絞り込みの [issue 0036](docs/issues/closed/0036-feature-meeting-tags.md) も実装済みです。
 署名と公証を行わないため、[issue 0013](docs/issues/closed/0013-feat-release-checklist-and-entitlements.md) の Developer ID による署名、公証、Gatekeeper の警告なしの起動確認は対象外にしました。
 保留中の issue はありません。
 

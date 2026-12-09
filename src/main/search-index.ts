@@ -16,6 +16,7 @@ import type {
   ReuseModel,
   SummaryLanguage,
 } from '../shared/types';
+import { normalizeTags } from '../shared/tags';
 import { REUSE_MODELS } from '../shared/types';
 import type { MeetingStore } from './meetings';
 
@@ -41,6 +42,7 @@ type MeetingRow = {
   translation_languages: string;
   summary_language: string | null;
   pinned: number;
+  tags: string;
   enhanced_models: string;
   has_raw_transcript: number;
   transcript_models: string;
@@ -57,6 +59,23 @@ function parseModels(value: string | null | undefined): ReuseModel[] {
       return [];
     }
     return REUSE_MODELS.filter((model) => parsed.includes(model));
+  } catch {
+    return [];
+  }
+}
+
+function parseTags(value: string | null | undefined): string[] {
+  if (!value) {
+    return [];
+  }
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    return normalizeTags(
+      parsed.filter((tag): tag is string => typeof tag === 'string'),
+    );
   } catch {
     return [];
   }
@@ -112,6 +131,7 @@ function rowToMeeting(row: MeetingRow): MeetingSummary {
         ? row.summary_language
         : null,
     pinned: row.pinned === 1,
+    tags: parseTags(row.tags),
     enhancedModels: parseModels(row.enhanced_models),
     hasRawTranscript: row.has_raw_transcript === 1,
     transcriptModels: parseModels(row.transcript_models),
@@ -163,6 +183,7 @@ export class MeetingSearchIndex {
         translation_languages TEXT NOT NULL,
         summary_language TEXT,
         pinned INTEGER NOT NULL DEFAULT 0,
+        tags TEXT NOT NULL DEFAULT '[]',
         enhanced_models TEXT NOT NULL DEFAULT '[]',
         has_raw_transcript INTEGER NOT NULL DEFAULT 0,
         transcript_models TEXT NOT NULL DEFAULT '[]',
@@ -174,6 +195,9 @@ export class MeetingSearchIndex {
       .all() as unknown as Array<{ name: string }>;
     if (!columns.some((column) => column.name === 'pinned')) {
       db.exec('ALTER TABLE meetings ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0');
+    }
+    if (!columns.some((column) => column.name === 'tags')) {
+      db.exec("ALTER TABLE meetings ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'");
     }
     if (!columns.some((column) => column.name === 'enhanced_models')) {
       db.exec(
@@ -341,8 +365,8 @@ export class MeetingSearchIndex {
          (id, title, meeting_dir, started_at, duration, status, input_source,
           sample_rate, audio_url, chunk_count, has_transcript, has_summary,
           transcript_partial, translation_languages, summary_language, pinned,
-          enhanced_models, has_raw_transcript, transcript_models, enhancement_state)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          tags, enhanced_models, has_raw_transcript, transcript_models, enhancement_state)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         meeting.id,
@@ -361,6 +385,7 @@ export class MeetingSearchIndex {
         JSON.stringify(meeting.translationLanguages),
         meeting.summaryLanguage,
         meeting.pinned ? 1 : 0,
+        JSON.stringify(meeting.tags),
         JSON.stringify(meeting.enhancedModels),
         meeting.hasRawTranscript ? 1 : 0,
         JSON.stringify(meeting.transcriptModels),

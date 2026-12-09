@@ -133,6 +133,10 @@ declare global {
         meetingId: string,
         pinned: boolean,
       ) => Promise<MeetingSummary>;
+      setMeetingTags: (
+        meetingId: string,
+        tags: string[],
+      ) => Promise<MeetingSummary>;
       deleteMeeting: (meetingId: string) => Promise<void>;
       setMeetingSummaryLanguage: (
         meetingId: string,

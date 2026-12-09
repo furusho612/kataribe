@@ -1,3 +1,4 @@
+import { collectMeetingTags } from '../../shared/tags';
 import type { MeetingSummary } from '../../shared/types';
 import { useI18n } from './i18n';
 import { formatMonthLabel } from './recording-utils';
@@ -14,8 +15,10 @@ type SidebarProps = {
   meetings: MeetingSummary[];
   view: 'meetings' | 'detail' | 'todos' | 'recording' | 'settings' | 'search';
   filter: MeetingFilter;
+  selectedTags: readonly string[];
   todoCount: number;
   onFilter: (filter: MeetingFilter) => void;
+  onToggleTag: (tagKey: string) => void;
   onOpenTodos: () => void;
   onOpenRecording: () => void;
   onOpenSettings: () => void;
@@ -25,8 +28,10 @@ export function Sidebar({
   meetings,
   view,
   filter,
+  selectedTags,
   todoCount,
   onFilter,
+  onToggleTag,
   onOpenTodos,
   onOpenRecording,
   onOpenSettings,
@@ -57,6 +62,7 @@ export function Sidebar({
     groups.set(year, group);
   }
   const years = [...groups.keys()].sort((left, right) => right - left);
+  const tags = collectMeetingTags(meetings);
   const isMeetings = view === 'meetings';
 
   return (
@@ -95,6 +101,28 @@ export function Sidebar({
         {t('エラー')}
         <span className="side-count">{errors}</span>
       </button>
+
+      {tags.length > 0 ? (
+        <>
+          <p className="side-label side-label-spaced">{t('タグ')}</p>
+          {tags.map((tag) => {
+            const active = isMeetings && selectedTags.includes(tag.key);
+            return (
+              <button
+                type="button"
+                className={`side side-tag ${active ? 'is-active' : ''}`}
+                key={tag.key}
+                aria-pressed={active}
+                title={t('タグを絞り込む')}
+                onClick={() => onToggleTag(tag.key)}
+              >
+                <span className="side-tag-label">{tag.label}</span>
+                <span className="side-count">{tag.count}</span>
+              </button>
+            );
+          })}
+        </>
+      ) : null}
 
       {years.length > 0 ? (
         <>

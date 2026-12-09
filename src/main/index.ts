@@ -863,6 +863,38 @@ function registerIpc(
     },
   );
 
+  ipcMain.handle(
+    'meetings:set-tags',
+    async (_event, meetingId: string, tags: string[]) => {
+      if (meetingChat.isActive(meetingId)) {
+        throw new Error(
+          t('チャットの実行中はこの操作を行えません。完了してから実行してください。'),
+        );
+      }
+      if (processing.isBusy()) {
+        throw new Error(t('処理中はタグを変更できません。'));
+      }
+      const status = stateStore.getStatus();
+      if (
+        status === 'starting' ||
+        status === 'recording' ||
+        status === 'stopping'
+      ) {
+        throw new Error(t('録音中はタグを変更できません。'));
+      }
+      if (!Array.isArray(tags)) {
+        throw new Error(t('タグの指定が正しくありません。'));
+      }
+      const updated = await meetingStore.setTags(
+        String(meetingId),
+        tags.map((tag) => String(tag)),
+      );
+      await refreshMeetingIndex(meetingStore, String(meetingId));
+      broadcast('meetings:updated', { meetingId: String(meetingId) });
+      return updated;
+    },
+  );
+
   ipcMain.handle('meetings:delete', async (_event, meetingId: string) => {
     if (meetingChat.isActive(meetingId)) {
       throw new Error(

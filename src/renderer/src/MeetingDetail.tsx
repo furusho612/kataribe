@@ -19,6 +19,7 @@ import { DEFAULT_MEETING_TITLE } from '../../shared/title';
 import { AudioPlayer } from './AudioPlayer';
 import { EnhancementStatusSummary } from './EnhancementStatusSummary';
 import { MeetingChat } from './MeetingChat';
+import { MeetingTagChips, MeetingTagEditor } from './MeetingTagEditor';
 import { SavedAudioEnhancementControls } from './SavedAudioEnhancementControls';
 import { StaleTranscriptNotice } from './StaleTranscriptNotice';
 import { SummaryCleanupWarning } from './SummaryCleanupWarning';
@@ -57,6 +58,7 @@ type MeetingDetailProps = {
   transcriptionEngine: TranscriptionEngine;
   enhanceBeforeTranscription: boolean;
   chatWebSearchDefault: boolean;
+  tagSuggestions: readonly string[];
   initialSeekSeconds: number | null;
   onUpdateSettings: (patch: {
     whisperModel?: 'large-v3-turbo' | 'medium' | 'small';
@@ -121,6 +123,7 @@ export function MeetingDetail({
   transcriptionEngine,
   enhanceBeforeTranscription,
   chatWebSearchDefault,
+  tagSuggestions,
   initialSeekSeconds,
   onUpdateSettings,
   onBack,
@@ -163,6 +166,7 @@ export function MeetingDetail({
   const [speakerDraft, setSpeakerDraft] = useState<string[]>([]);
   const [speakerSaving, setSpeakerSaving] = useState(false);
   const [speakerError, setSpeakerError] = useState<string | null>(null);
+  const [tagEditing, setTagEditing] = useState(false);
   const [summaryPaneWidth, setSummaryPaneWidth] = useState(
     readStoredSummaryPaneWidth,
   );
@@ -335,6 +339,7 @@ export function MeetingDetail({
     setTitleEditing(false);
     setSpeakerEditing(false);
     setSpeakerError(null);
+    setTagEditing(false);
     setError(null);
     setNotice(null);
     setPeaks([]);
@@ -1073,6 +1078,35 @@ export function MeetingDetail({
             warning={detail?.enhancementWarning ?? null}
           />
         </div>
+        <div className="detail-tags">
+          <MeetingTagChips
+            tags={current.tags}
+            emptyLabel={t('会議にタグはありません。')}
+          />
+          {tagEditing ? null : (
+            <button
+              type="button"
+              className="link-button"
+              disabled={processing.stage !== null}
+              onClick={() => setTagEditing(true)}
+            >
+              {t('タグを編集')}
+            </button>
+          )}
+        </div>
+        {tagEditing ? (
+          <MeetingTagEditor
+            initialTags={current.tags}
+            suggestions={tagSuggestions}
+            onSave={async (tags) => {
+              await window.kataribe.setMeetingTags(meeting.id, tags);
+              setTagEditing(false);
+              setNotice(t('タグを保存しました。'));
+              await load();
+            }}
+            onCancel={() => setTagEditing(false)}
+          />
+        ) : null}
         <p className="detail-meta">
           {formatDateTime(current.startedAt, locale)} ·{' '}
           {formatDuration(current.duration)} ·{' '}
