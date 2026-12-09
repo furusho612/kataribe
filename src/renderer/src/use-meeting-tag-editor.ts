@@ -14,6 +14,7 @@ import { useI18n } from './i18n';
 type TagSaveState = {
   saving: boolean;
   dirty: boolean;
+  dirtyRef: { current: boolean };
   error: string | null;
   savingRef: { current: boolean };
   persist: (tags: string[]) => Promise<boolean>;
@@ -26,7 +27,9 @@ function useTagSave(
 ): TagSaveState {
   const { t } = useI18n();
   const [saving, setSaving] = useState(false);
+  // 保存に失敗しても draft は変更後の値になるため、dirty が閉じるときの再試行の要否を決める。
   const [dirty, setDirty] = useState(false);
+  const dirtyRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const savingRef = useRef(false);
 
@@ -35,11 +38,13 @@ function useTagSave(
       return false;
     }
     savingRef.current = true;
+    dirtyRef.current = true;
     setDirty(true);
     setSaving(true);
     setError(null);
     try {
       await onSave(nextTags);
+      dirtyRef.current = false;
       setDirty(false);
       return true;
     } catch (reason: unknown) {
@@ -71,6 +76,7 @@ function useTagSave(
   return {
     saving,
     dirty,
+    dirtyRef,
     error,
     savingRef,
     persist,
@@ -118,21 +124,35 @@ type TagEditorActions = {
 type UnmountSaveOptions = {
   draft: readonly string[];
   input: string;
-  dirty: boolean;
+  dirtyRef: { current: boolean };
   savingRef: { current: boolean };
   onSave: (tags: string[]) => Promise<void>;
+  onBackgroundSaveError?: (reason: unknown) => void;
 };
 
 function useUnmountSave({
   draft,
   input,
-  dirty,
+  dirtyRef,
   savingRef,
   onSave,
+  onBackgroundSaveError,
 }: UnmountSaveOptions): () => void {
   const skipRef = useRef(false);
-  const latestRef = useRef({ draft, input, dirty, onSave });
-  latestRef.current = { draft, input, dirty, onSave };
+  const latestRef = useRef({
+    draft,
+    input,
+    dirtyRef,
+    onSave,
+    onBackgroundSaveError,
+  });
+  latestRef.current = {
+    draft,
+    input,
+    dirtyRef,
+    onSave,
+    onBackgroundSaveError,
+  };
   useEffect(() => {
     return () => {
       if (savingRef.current || skipRef.current) {
@@ -143,11 +163,13 @@ function useUnmountSave({
       if (!result.ok) {
         return;
       }
-      if (!state.dirty && tagsEqual(state.draft, result.tags)) {
+      if (!state.dirtyRef.current && tagsEqual(state.draft, result.tags)) {
         return;
       }
       // 明示的な閉じる以外の操作で編集画面が外れたときも、入力中のタグを失わない。
-      void state.onSave(result.tags).catch(() => undefined);
+      void state.onSave(result.tags).catch((reason: unknown) => {
+        state.onBackgroundSaveError?.(reason);
+      });
     };
   }, []);
   return () => {
@@ -159,6 +181,7 @@ type TagEditorActionOptions = TagDraftState &
   Omit<TagSaveState, 'saving' | 'error'> & {
     onSave: (tags: string[]) => Promise<void>;
     onClose: () => void;
+    onBackgroundSaveError?: (reason: unknown) => void;
   };
 
 function useTagEditorActions({
@@ -167,20 +190,29 @@ function useTagEditorActions({
   input,
   setInput,
   dirty,
+  dirtyRef,
   savingRef,
   persist,
   showValidationError,
   clearError,
   onSave,
   onClose,
+  onBackgroundSaveError,
 }: TagEditorActionOptions): TagEditorActions {
+  const mountedRef = useRef(true);
   const skipUnmountSave = useUnmountSave({
     draft,
     input,
-    dirty,
+    dirtyRef,
     savingRef,
     onSave,
+    onBackgroundSaveError,
   });
+  useEffect(() => {
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const addTag = async (value: string) => {
     if (savingRef.current) {
@@ -233,7 +265,9 @@ function useTagEditorActions({
       }
     }
     skipUnmountSave();
-    onClose();
+    if (mountedRef.current) {
+      onClose();
+    }
   };
 
   const discard = () => {
@@ -243,7 +277,9 @@ function useTagEditorActions({
     skipUnmountSave();
     setInput('');
     clearError();
-    onClose();
+    if (mountedRef.current) {
+      onClose();
+    }
   };
 
   return {
@@ -276,18 +312,21 @@ export function useMeetingTagEditor(
   suggestions: readonly MeetingTag[],
   onSave: (tags: string[]) => Promise<void>,
   onClose: () => void,
+  onBackgroundSaveError?: (reason: unknown) => void,
 ): MeetingTagEditorState {
   const save = useTagSave(onSave);
   const editor = useTagDraftState(initialTags, suggestions);
   const actions = useTagEditorActions({
     ...editor,
     dirty: save.dirty,
+    dirtyRef: save.dirtyRef,
     savingRef: save.savingRef,
     persist: save.persist,
     showValidationError: save.showValidationError,
     clearError: save.clearError,
     onSave,
     onClose,
+    onBackgroundSaveError,
   });
   return {
     draft: editor.draft,

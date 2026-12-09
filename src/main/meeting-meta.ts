@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { chmod, open, readFile, rename } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { ClippingConfig } from '../shared/clipping';
@@ -281,7 +282,7 @@ export async function readMeetingMeta(path: string): Promise<MeetingMeta> {
 
 export async function writeMeetingMeta(path: string, meta: MeetingMeta): Promise<void> {
   validateMeetingMeta(meta);
-  const tempPath = `${path}.tmp`;
+  const tempPath = `${path}.${randomUUID()}.tmp`;
   const handle = await open(tempPath, 'w', 0o600);
   try {
     await handle.writeFile(`${JSON.stringify(meta, null, 2)}\n`);
@@ -297,10 +298,11 @@ export async function writeMeetingMeta(path: string, meta: MeetingMeta): Promise
 const updateQueues = new Map<string, Promise<MeetingMeta>>();
 
 /**
- * meta.json を読み、更新し、書き戻す。同じファイルへの更新は直列に実行する。
+ * meta.json を読み、更新し、書き戻す。updateMeetingMeta の呼び出しはパスごとに直列化する。
  *
  * タグの自動保存と処理中の更新が重なると、後から書いた側が先の変更を
  * 上書きする。読み書きの間に別の更新を挟ませないため、パスごとに直列化する。
+ * updater から同じパスの updateMeetingMeta を呼ぶと、自分の完了を待って停止する。
  */
 export async function updateMeetingMeta(
   path: string,

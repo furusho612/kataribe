@@ -583,6 +583,7 @@ export default function App({
                 recorder.appState.status === 'starting' ||
                 recorder.appState.status === 'stopping'
               }
+              onTagSaveError={setToast}
               onDeleteMeeting={(meeting) => void deleteMeeting(meeting)}
             />
           ) : null}
@@ -617,6 +618,7 @@ export default function App({
               enhanceBeforeTranscription={settings.enhanceBeforeTranscription}
               chatWebSearchDefault={settings.chatWebSearchDefault}
               tagSuggestions={tagSuggestions}
+              onTagSaveError={setToast}
               initialSeekSeconds={detailSeekSeconds}
               onUpdateSettings={(patch) => updateSettings(patch)}
               onBack={() => setView('meetings')}

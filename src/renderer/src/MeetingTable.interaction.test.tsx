@@ -31,6 +31,7 @@ type TagCall = {
 function renderTable(
   save?: (target: MeetingSummary, tags: string[]) => Promise<void>,
   tagEditingDisabled = false,
+  onTagSaveError?: (message: string) => void,
 ) {
   const calls: TagCall[] = [];
   render(
@@ -55,6 +56,7 @@ function renderTable(
         }
         tagSuggestions={[]}
         tagEditingDisabled={tagEditingDisabled}
+        onTagSaveError={onTagSaveError}
         onDeleteMeeting={() => undefined}
       />
     </I18nProvider>,
@@ -117,6 +119,27 @@ describe('req_tag_001_meeting_table_tag_operations', () => {
     await waitFor(() => expect(screen.queryByLabelText('タグ名')).toBeNull());
   });
 
+  it('reports a background save failure after the editor is closed', async () => {
+    const errors: string[] = [];
+    renderTable(
+      async () => {
+        throw new Error('disk full');
+      },
+      false,
+      (message) => errors.push(message),
+    );
+
+    fireEvent.click(screen.getByLabelText('タグを編集'));
+    fireEvent.change(screen.getByLabelText('タグ名'), {
+      target: { value: 'release' },
+    });
+    fireEvent.click(screen.getByLabelText('タグを編集'));
+
+    await waitFor(() => expect(errors).toHaveLength(1));
+    expect(errors[0]).toContain('タグを保存できませんでした');
+    expect(screen.queryByLabelText('タグ名')).toBeNull();
+  });
+
   it('saves pending input when the editor is closed', async () => {
     const calls = renderTable();
 
@@ -128,6 +151,32 @@ describe('req_tag_001_meeting_table_tag_operations', () => {
 
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0].tags).toEqual(['Weekly', 'release']);
+    await waitFor(() => expect(screen.queryByLabelText('タグ名')).toBeNull());
+  });
+
+  it('closes only after the pending tag is saved', async () => {
+    let resolveSave: () => void = () => undefined;
+    const pending = new Promise<void>((resolve) => {
+      resolveSave = resolve;
+    });
+    renderTable(async () => {
+      await pending;
+    });
+
+    fireEvent.click(screen.getByLabelText('タグを編集'));
+    fireEvent.change(screen.getByLabelText('タグ名'), {
+      target: { value: 'release' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '閉じる' }));
+
+    await waitFor(() => expect(screen.getByRole('status')).toBeTruthy());
+    expect(screen.getByLabelText('タグ名')).toBeTruthy();
+
+    await act(async () => {
+      resolveSave();
+      await pending;
+    });
+
     await waitFor(() => expect(screen.queryByLabelText('タグ名')).toBeNull());
   });
 
