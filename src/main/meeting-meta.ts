@@ -159,6 +159,7 @@ export type MeetingMeta = {
   summary_language?: SummaryLanguage;
   pinned?: boolean;
   pinned_at?: string;
+  tags?: string[];
   error?: string;
   recording_error?: RecordingErrorInfo;
 };

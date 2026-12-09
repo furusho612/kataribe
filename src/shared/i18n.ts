@@ -108,6 +108,29 @@ export const EN_MESSAGES = {
     'Delete "{title}"? Audio, transcripts, summaries, and metadata will be deleted permanently.',
   '会議を削除しました。': 'Deleted the meeting.',
   '会議を削除できませんでした: {error}': 'Could not delete the meeting: {error}',
+  'タグ': 'Tags',
+  'タグを編集': 'Edit tags',
+  'タグ名': 'Tag name',
+  'タグを入力': 'Enter a tag',
+  '既存のタグ': 'Existing tags',
+  '追加': 'Add',
+  'タグ「{tag}」を削除': 'Remove tag "{tag}"',
+  'タグを保存しました。': 'Saved the tags.',
+  'タグを保存できませんでした: {error}': 'Could not save the tags: {error}',
+  'タグは {count} 文字以内で入力してください。':
+    'Enter a tag of at most {count} characters.',
+  'タグは 1 つの会議に {count} 個まで付けられます。':
+    'A meeting can have at most {count} tags.',
+  'タグを絞り込む': 'Filter by tag',
+  '会議にタグはありません。': 'This meeting has no tags.',
+  'タグの指定が正しくありません。': 'The tags are invalid.',
+  '条件に一致する会議はありません': 'No meetings match the filters',
+  'タグや年月の絞り込みを解除してください。':
+    'Clear the tag, year, or month filters.',
+  '処理中はタグを変更できません。':
+    'Tags cannot be changed while processing.',
+  '録音中はタグを変更できません。':
+    'Tags cannot be changed while recording.',
   '変換中': 'Encoding',
   '文字起こし中': 'Transcribing',
   '文字起こし済み': 'Transcribed',

@@ -1,3 +1,7 @@
+/**
+ * 検索索引の一覧、全文検索、再構築、旧スキーマの移行を検証する。
+ * 対応する要求: REQ-TAG-001、REQ-ENHANCE-001、REQ-DIAR-001
+ */
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -41,6 +45,7 @@ async function setup() {
     app_version: '0.1.0',
     audio_path: 'audio.mp3',
     summary_language: 'en',
+    tags: ['検索', 'cache'],
     enhancement: {
       savedAudioModels: ['nemotronlabs'],
       savedAudioState: 'succeeded',
@@ -107,6 +112,7 @@ describe('MeetingSearchIndex', () => {
       title: '検索テスト',
       translationLanguages: ['en'],
       summaryLanguage: 'en',
+      tags: ['検索', 'cache'],
       enhancedModels: ['nemotronlabs'],
       hasRawTranscript: true,
       transcriptModels: ['nemotronlabs'],
@@ -149,6 +155,20 @@ describe('MeetingSearchIndex', () => {
     index.close();
   });
 
+  it('req_tag_001_refreshes_tags_after_the_meta_file_changes', async () => {
+    const { index, store, meetingId } = await setup();
+    expect(index.list()[0].tags).toEqual(['検索', 'cache']);
+
+    await store.setTags(meetingId, ['New tag', 'release']);
+    await index.refresh(store, meetingId);
+
+    expect(index.list()[0]).toMatchObject({
+      id: meetingId,
+      tags: ['New tag', 'release'],
+    });
+    index.close();
+  });
+
   it('removes a deleted meeting from the index', async () => {
     const { index, store, meetingId, meetingDir } = await setup();
     await rm(meetingDir, { recursive: true, force: true });
@@ -165,6 +185,7 @@ describe('MeetingSearchIndex', () => {
     await reopened.rebuild(store);
     expect(reopened.list()[0]).toMatchObject({
       id: meetingId,
+      tags: ['検索', 'cache'],
       enhancedModels: ['nemotronlabs'],
       hasRawTranscript: true,
       transcriptModels: ['nemotronlabs'],
@@ -208,6 +229,7 @@ describe('MeetingSearchIndex', () => {
     await migrated.rebuild(store);
     expect(migrated.list()[0]).toMatchObject({
       id: meetingId,
+      tags: ['検索', 'cache'],
       enhancedModels: ['nemotronlabs'],
       enhancementState: 'succeeded',
     });

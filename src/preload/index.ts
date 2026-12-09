@@ -167,6 +167,11 @@ const api = {
     pinned: boolean,
   ): Promise<MeetingSummary> =>
     ipcRenderer.invoke('meetings:set-pinned', meetingId, pinned),
+  setMeetingTags: (
+    meetingId: string,
+    tags: string[],
+  ): Promise<MeetingSummary> =>
+    ipcRenderer.invoke('meetings:set-tags', meetingId, tags),
   deleteMeeting: (meetingId: string): Promise<void> =>
     ipcRenderer.invoke('meetings:delete', meetingId),
   setMeetingSummaryLanguage: (

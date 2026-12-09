@@ -30,6 +30,10 @@ import {
 import { listMeetingTodos, setMeetingTodoChecked } from '../src/main/todos';
 import { setUiLanguage } from '../src/main/i18n';
 import {
+  MAX_TAGS_PER_MEETING,
+  MAX_TAG_LENGTH,
+} from '../src/shared/tags';
+import {
   formatTranscriptMarkdown,
   formatTranslationMarkdown,
   stringifyFrontMatter,
@@ -1322,6 +1326,108 @@ describe('req_todo_001_meeting_todos', () => {
     );
     expect(await readFile(join(meetingDir, 'summary.md'), 'utf8')).toBe(
       original,
+    );
+  });
+});
+
+describe('req_tag_001_meeting_tags', () => {
+  const id = '00000000-0000-4000-8000-0000000000c1';
+
+  it('saves normalized tags without changing the transcript, summary, or title', async () => {
+    const { root, store } = await createStore();
+    const meetingDir = await createMeeting(root, id, { status: 'summarized' });
+    const transcriptBefore = formatTranscriptMarkdown({
+      title: '週次定例',
+      startedAt: '2026-10-29T05:00:00.000Z',
+      durationSeconds: 60,
+      source: 'mic+system',
+      model: 'small',
+      language: 'ja',
+      segments: [{ startSeconds: 3, text: '本文です。' }],
+    });
+    const summaryBefore = stringifyFrontMatter(
+      { title: '週次定例', date: '2026-10-29', provider: 'claude', language: 'ja' },
+      '## 要約\n\n本文です。\n',
+    );
+    await writeFile(join(meetingDir, 'transcript.md'), transcriptBefore);
+    await writeFile(join(meetingDir, 'summary.md'), summaryBefore);
+    const metaBefore = JSON.parse(
+      await readFile(join(meetingDir, 'meta.json'), 'utf8'),
+    ) as { title: string };
+
+    const updated = await store.setTags(id, [
+      '  #Weekly ',
+      'meeting',
+      'MEETING',
+      'Release',
+    ]);
+
+    expect(updated.tags).toEqual(['Weekly', 'meeting', 'Release']);
+    expect((await store.list())[0]).toMatchObject({
+      id,
+      title: metaBefore.title,
+      tags: ['Weekly', 'meeting', 'Release'],
+    });
+    expect(
+      JSON.parse(await readFile(join(meetingDir, 'meta.json'), 'utf8')),
+    ).toMatchObject({
+      title: metaBefore.title,
+      tags: ['Weekly', 'meeting', 'Release'],
+    });
+    expect(await readFile(join(meetingDir, 'transcript.md'), 'utf8')).toBe(
+      transcriptBefore,
+    );
+    expect(await readFile(join(meetingDir, 'summary.md'), 'utf8')).toBe(
+      summaryBefore,
+    );
+  });
+
+  it('clears all tags from the meta file', async () => {
+    const { root, store } = await createStore();
+    const meetingDir = await createMeeting(root, id);
+    await store.setTags(id, ['Weekly']);
+    expect((await store.list())[0].tags).toEqual(['Weekly']);
+
+    const cleared = await store.setTags(id, []);
+
+    expect(cleared.tags).toEqual([]);
+    const meta = JSON.parse(
+      await readFile(join(meetingDir, 'meta.json'), 'utf8'),
+    ) as { tags?: string[] };
+    expect(meta.tags).toBeUndefined();
+  });
+
+  it('rejects a tag longer than the limit and keeps the saved tags', async () => {
+    const { root, store } = await createStore();
+    const meetingDir = await createMeeting(root, id);
+    await store.setTags(id, ['Weekly']);
+    const metaBefore = await readFile(join(meetingDir, 'meta.json'), 'utf8');
+
+    await expect(
+      store.setTags(id, ['Weekly', 'あ'.repeat(MAX_TAG_LENGTH + 1)]),
+    ).rejects.toThrow(
+      `タグは ${MAX_TAG_LENGTH} 文字以内で入力してください。`,
+    );
+    expect(await readFile(join(meetingDir, 'meta.json'), 'utf8')).toBe(
+      metaBefore,
+    );
+  });
+
+  it('rejects more tags than the limit and keeps the saved tags', async () => {
+    const { root, store } = await createStore();
+    const meetingDir = await createMeeting(root, id);
+    await store.setTags(id, ['Weekly']);
+    const metaBefore = await readFile(join(meetingDir, 'meta.json'), 'utf8');
+    const tooMany = Array.from(
+      { length: MAX_TAGS_PER_MEETING + 1 },
+      (_, index) => `tag-${index}`,
+    );
+
+    await expect(store.setTags(id, tooMany)).rejects.toThrow(
+      `タグは 1 つの会議に ${MAX_TAGS_PER_MEETING} 個まで付けられます。`,
+    );
+    expect(await readFile(join(meetingDir, 'meta.json'), 'utf8')).toBe(
+      metaBefore,
     );
   });
 });
