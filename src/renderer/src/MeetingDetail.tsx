@@ -1080,7 +1080,7 @@ export function MeetingDetail({
             warning={detail?.enhancementWarning ?? null}
           />
         </div>
-        <div className="detail-tags">
+        <div className="detail-tags" data-testid="detail-tags">
           <MeetingTagChips
             tags={current.tags}
             emptyLabel={t('会議にタグはありません。')}
@@ -1102,11 +1102,10 @@ export function MeetingDetail({
             suggestions={tagSuggestions}
             onSave={async (tags) => {
               await requestMeetingTags(window.kataribe, meeting.id, tags);
-              setTagEditing(false);
               setNotice(t('タグを保存しました。'));
               await load();
             }}
-            onCancel={() => setTagEditing(false)}
+            onClose={() => setTagEditing(false)}
           />
         ) : null}
         <p className="detail-meta">

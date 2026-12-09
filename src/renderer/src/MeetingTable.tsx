@@ -196,9 +196,8 @@ export function MeetingTable({
                         suggestions={tagSuggestions}
                         onSave={async (tags) => {
                           await onSetTags(meeting, tags);
-                          setTagEditorId(null);
                         }}
-                        onCancel={() => setTagEditorId(null)}
+                        onClose={() => setTagEditorId(null)}
                       />
                     </div>
                   </div>

@@ -3,7 +3,14 @@
  * 会議詳細でタグを追加、削除し、保存後に詳細へ反映されることを検証する。
  * 対応する要求: REQ-TAG-001
  */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { meetingSummary } from '../../../tests/helpers/meeting-fixture';
 import type {
@@ -94,34 +101,44 @@ afterEach(() => {
 });
 
 describe('req_tag_001_meeting_detail_tag_operations', () => {
-  it('saves the tag typed in the input field and shows it after reloading', async () => {
+  it('saves a tag as soon as it is added and shows it after reloading', async () => {
     const calls = renderDetail(['Weekly']);
 
     fireEvent.click(screen.getByRole('button', { name: 'タグを編集' }));
     fireEvent.change(screen.getByLabelText('タグ名'), {
       target: { value: 'release' },
     });
-    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    fireEvent.click(screen.getByRole('button', { name: '追加' }));
 
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]).toEqual({
       meetingId: '00000000-0000-4000-8000-0000000000d3',
       tags: ['Weekly', 'release'],
     });
-    await screen.findByText('release');
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId('detail-tags')).getByText('release'),
+      ).toBeTruthy(),
+    );
     expect(screen.getByText('タグを保存しました。')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '保存' })).toBeNull();
   });
 
-  it('removes a tag and shows the remaining tag after reloading', async () => {
+  it('removes a tag as soon as it is removed and shows the remaining tag', async () => {
     const calls = renderDetail(['Weekly', 'release']);
 
     fireEvent.click(screen.getByRole('button', { name: 'タグを編集' }));
     fireEvent.click(screen.getByLabelText('タグ「Weekly」を削除'));
-    fireEvent.click(screen.getByRole('button', { name: '保存' }));
 
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0].tags).toEqual(['release']);
-    await waitFor(() => expect(screen.queryByText('Weekly')).toBeNull());
-    expect(screen.getByText('release')).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId('detail-tags')).queryByText('Weekly'),
+      ).toBeNull(),
+    );
+    expect(
+      within(screen.getByTestId('detail-tags')).getByText('release'),
+    ).toBeTruthy();
   });
 });
