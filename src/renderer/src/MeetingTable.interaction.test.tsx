@@ -30,7 +30,6 @@ type TagCall = {
 
 function renderTable(
   save?: (target: MeetingSummary, tags: string[]) => Promise<void>,
-  tagEditingDisabled = false,
   onTagSaveError?: (message: string) => void,
 ) {
   const calls: TagCall[] = [];
@@ -55,7 +54,6 @@ function renderTable(
           })
         }
         tagSuggestions={[]}
-        tagEditingDisabled={tagEditingDisabled}
         onTagSaveError={onTagSaveError}
         onDeleteMeeting={() => undefined}
       />
@@ -69,15 +67,6 @@ afterEach(() => {
 });
 
 describe('req_tag_001_meeting_table_tag_operations', () => {
-  it('disables the tag edit action while editing is unavailable', () => {
-    renderTable(undefined, true);
-
-    expect(screen.getByLabelText('タグを編集')).toHaveProperty(
-      'disabled',
-      true,
-    );
-  });
-
   it('saves a tag as soon as it is added', async () => {
     const calls = renderTable();
 
@@ -125,7 +114,6 @@ describe('req_tag_001_meeting_table_tag_operations', () => {
       async () => {
         throw new Error('disk full');
       },
-      false,
       (message) => errors.push(message),
     );
 

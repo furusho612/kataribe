@@ -25,10 +25,12 @@ import type {
   StartRecordingOptions,
 } from '../shared/types';
 import {
+  applyRecordingMetaFields,
   createRecordingError,
   isValidMeetingId,
   readMeetingMeta,
   toMeetingMetaStats,
+  updateMeetingMeta,
   writeMeetingMeta,
   type MeetingMeta,
   type MeetingMetaChunk,
@@ -123,6 +125,29 @@ function isInside(root: string, target: string): boolean {
 
 function chunkFileName(sequence: number): string {
   return `${String(sequence).padStart(6, '0')}.wav`;
+}
+
+/**
+ * 録音が所有する項目だけを meta.json に保存する。
+ *
+ * 録音中にタグ、Pin、要約言語などが別の経路で更新されても、
+ * 次のチャンク保存でそれらの項目を上書きしない。
+ * meta.json を読めないときは、録音を止めずに録音の状態から作り直す。
+ */
+async function persistRecordingMeta(
+  metaPath: string,
+  meta: MeetingMeta,
+): Promise<void> {
+  try {
+    await updateMeetingMeta(metaPath, (current) => {
+      applyRecordingMetaFields(current, meta);
+    });
+  } catch (error) {
+    console.error(
+      `failed to merge the recording meta; rewriting it: ${errorMessage(error)}`,
+    );
+    await writeMeetingMeta(metaPath, meta);
+  }
 }
 
 export class RecordingManager {
@@ -363,7 +388,7 @@ export class RecordingManager {
         chunk.expectedFrames + (active.meta.gap_samples ?? 0),
       );
       active.meta.duration = active.meta.actual_samples / active.meta.sample_rate;
-      await writeMeetingMeta(active.metaPath, active.meta);
+      await persistRecordingMeta(active.metaPath, active.meta);
       return { file, frames: chunk.frames };
     } catch (error) {
       active.failed = true;
@@ -407,7 +432,7 @@ export class RecordingManager {
         expected_frames: active.meta.expected_samples,
       });
       active.meta.duration = active.meta.actual_samples / active.meta.sample_rate;
-      await writeMeetingMeta(active.metaPath, active.meta);
+      await persistRecordingMeta(active.metaPath, active.meta);
       return { file, frames };
     } catch (error) {
       active.failed = true;
@@ -458,7 +483,7 @@ export class RecordingManager {
           ),
           endedAt,
         );
-      await writeMeetingMeta(active.metaPath, active.meta).catch(() => undefined);
+      await persistRecordingMeta(active.metaPath, active.meta).catch(() => undefined);
       await rm(active.tempDir, { recursive: true, force: true }).catch(() => undefined);
       this.lastStatus = 'error';
       throw new Error('no audio chunks were recorded');
@@ -469,7 +494,7 @@ export class RecordingManager {
       await this.mergeChunks(active.meta, active.chunksDir, audioPath);
       active.meta.status = 'encoding';
       active.meta.audio_path = 'audio.wav';
-      await writeMeetingMeta(active.metaPath, active.meta);
+      await persistRecordingMeta(active.metaPath, active.meta);
       await rm(active.tempDir, { recursive: true, force: true });
       this.lastStatus = 'encoding';
       this.lastMeetingDir = active.meetingDir;
@@ -496,7 +521,7 @@ export class RecordingManager {
           }),
           endedAt,
         );
-      await writeMeetingMeta(active.metaPath, active.meta).catch(() => undefined);
+      await persistRecordingMeta(active.metaPath, active.meta).catch(() => undefined);
       this.lastStatus = 'error';
       throw error;
     }
@@ -605,7 +630,7 @@ export class RecordingManager {
           }),
           this.now(),
         );
-      await writeMeetingMeta(session.meta_path, meta).catch(() => undefined);
+      await persistRecordingMeta(session.meta_path, meta).catch(() => undefined);
       throw error;
     }
 
@@ -613,7 +638,7 @@ export class RecordingManager {
     meta.ended_at = meta.ended_at ?? this.now().toISOString();
     meta.audio_path = 'audio.wav';
     meta.duration = meta.actual_samples / meta.sample_rate;
-    await writeMeetingMeta(session.meta_path, meta);
+    await persistRecordingMeta(session.meta_path, meta);
     await rm(tempDir, { recursive: true, force: true });
 
     this.lastStatus = 'encoding';
@@ -656,7 +681,7 @@ export class RecordingManager {
       active.meta.recording_error = createRecordingError(event.message, event.at);
     }
     try {
-      await writeMeetingMeta(active.metaPath, active.meta);
+      await persistRecordingMeta(active.metaPath, active.meta);
       return true;
     } catch (error) {
       active.failed = true;
@@ -686,7 +711,7 @@ export class RecordingManager {
       }
     }
     try {
-      await writeMeetingMeta(active.metaPath, active.meta);
+      await persistRecordingMeta(active.metaPath, active.meta);
     } catch (error) {
       console.error(`failed to persist the recording error: ${errorMessage(error)}`);
     }

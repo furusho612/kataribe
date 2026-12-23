@@ -52,7 +52,10 @@ function detailFor(meeting: MeetingSummary): MeetingDetailData {
   };
 }
 
-function renderDetail(tags: string[]) {
+function renderDetail(
+  tags: string[],
+  processingState: ProcessingState = processing,
+) {
   let detail = detailFor(
     meetingSummary({
       id: '00000000-0000-4000-8000-0000000000d3',
@@ -77,7 +80,7 @@ function renderDetail(tags: string[]) {
     <I18nProvider initialLocale="ja">
       <MeetingDetail
         meeting={detail.meeting}
-        processing={processing}
+        processing={processingState}
         defaultSummaryLanguage="ja"
         whisperModel="large-v3-turbo"
         transcriptionEngine="whisper-cpp"
@@ -140,5 +143,25 @@ describe('req_tag_001_meeting_detail_tag_operations', () => {
     expect(
       within(screen.getByTestId('detail-tags')).getByText('release'),
     ).toBeTruthy();
+  });
+
+  it('saves tags while the meeting is processed', async () => {
+    const calls = renderDetail(['Weekly'], {
+      ...processing,
+      stage: 'transcribing',
+      meetingId: '00000000-0000-4000-8000-0000000000d3',
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'タグを編集' }));
+    fireEvent.change(screen.getByLabelText('タグ名'), {
+      target: { value: 'release' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '追加' }));
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toEqual({
+      meetingId: '00000000-0000-4000-8000-0000000000d3',
+      tags: ['Weekly', 'release'],
+    });
   });
 });

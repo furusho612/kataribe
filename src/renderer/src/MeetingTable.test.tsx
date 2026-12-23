@@ -49,7 +49,6 @@ function render({
           { key: 'design', label: 'Design', count: 1 },
           { key: 'urgent', label: 'urgent', count: 1 },
         ],
-        tagEditingDisabled: false,
         initialTagEditorId,
         onDeleteMeeting: () => undefined,
       }),

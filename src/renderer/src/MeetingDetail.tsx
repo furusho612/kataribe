@@ -1093,7 +1093,7 @@ export function MeetingDetail({
             <button
               type="button"
               className="link-button"
-              disabled={processing.stage !== null || chatBusy}
+              disabled={chatBusy}
               onClick={() => setTagEditing(true)}
             >
               {t('タグを編集')}

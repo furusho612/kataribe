@@ -169,6 +169,41 @@ describe('MeetingSearchIndex', () => {
     index.close();
   });
 
+  it('req_tag_001_serializes_concurrent_refreshes', async () => {
+    const { index, store, meetingId } = await setup();
+
+    await Promise.all([
+      index.refresh(store, meetingId),
+      index.rebuild(store),
+      index.refresh(store, meetingId),
+    ]);
+
+    expect(index.list()[0]).toMatchObject({
+      id: meetingId,
+      tags: ['検索', 'cache'],
+    });
+    index.close();
+  });
+
+  it('req_tag_001_keeps_the_meeting_indexed_while_its_folder_is_renamed', async () => {
+    const { index, store, meetingId } = await setup();
+    await store.setTags(meetingId, ['Weekly']);
+
+    await Promise.all([
+      store.updateTitle(meetingId, '改名後のタイトル'),
+      index.refresh(store, meetingId),
+    ]);
+
+    const list = index.list();
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({
+      id: meetingId,
+      title: '改名後のタイトル',
+      tags: ['Weekly'],
+    });
+    index.close();
+  });
+
   it('removes a deleted meeting from the index', async () => {
     const { index, store, meetingId, meetingDir } = await setup();
     await rm(meetingDir, { recursive: true, force: true });

@@ -61,6 +61,7 @@ import {
   readMeetingMeta,
   recordingErrorFromMeta,
   updateMeetingMeta,
+  withMeetingLock,
   writeMeetingMeta,
   type MeetingMeta,
 } from './meeting-meta';
@@ -741,6 +742,15 @@ export class MeetingStore {
   }
 
   async setPinned(meetingId: string, pinned: boolean): Promise<MeetingSummary> {
+    return withMeetingLock(meetingId, () =>
+      this.setPinnedInternal(meetingId, pinned),
+    );
+  }
+
+  private async setPinnedInternal(
+    meetingId: string,
+    pinned: boolean,
+  ): Promise<MeetingSummary> {
     const meeting = await this.find(meetingId);
     if (!meeting) {
       throw new Error(t('会議が見つかりません。'));
@@ -762,6 +772,15 @@ export class MeetingStore {
   }
 
   async setTags(meetingId: string, rawTags: readonly string[]): Promise<MeetingSummary> {
+    return withMeetingLock(meetingId, () =>
+      this.setTagsInternal(meetingId, rawTags),
+    );
+  }
+
+  private async setTagsInternal(
+    meetingId: string,
+    rawTags: readonly string[],
+  ): Promise<MeetingSummary> {
     const meeting = await this.find(meetingId);
     if (!meeting) {
       throw new Error(t('会議が見つかりません。'));
@@ -816,6 +835,15 @@ export class MeetingStore {
     meetingId: string,
     language: SummaryLanguage | null,
   ): Promise<MeetingSummary> {
+    return withMeetingLock(meetingId, () =>
+      this.setSummaryLanguageInternal(meetingId, language),
+    );
+  }
+
+  private async setSummaryLanguageInternal(
+    meetingId: string,
+    language: SummaryLanguage | null,
+  ): Promise<MeetingSummary> {
     const meeting = await this.find(meetingId);
     if (!meeting) {
       throw new Error(t('会議が見つかりません。'));
@@ -838,6 +866,16 @@ export class MeetingStore {
   }
 
   async updateTitle(
+    meetingId: string,
+    rawTitle: string,
+    updateMeta?: (meta: MeetingMeta) => void,
+  ): Promise<MeetingSummary> {
+    return withMeetingLock(meetingId, () =>
+      this.updateTitleInternal(meetingId, rawTitle, updateMeta),
+    );
+  }
+
+  private async updateTitleInternal(
     meetingId: string,
     rawTitle: string,
     updateMeta?: (meta: MeetingMeta) => void,

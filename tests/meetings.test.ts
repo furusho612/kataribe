@@ -1430,4 +1430,45 @@ describe('req_tag_001_meeting_tags', () => {
       metaBefore,
     );
   });
+
+  it('keeps tags saved while the title change renames the meeting folder', async () => {
+    const { root, store } = await createStore();
+    await createMeeting(root, id);
+
+    const results = await Promise.allSettled([
+      store.updateTitle(id, '改名後のタイトル'),
+      store.setTags(id, ['Weekly']),
+    ]);
+
+    expect(results.map((result) => result.status)).toEqual([
+      'fulfilled',
+      'fulfilled',
+    ]);
+    const meetings = await store.list();
+    expect(meetings).toHaveLength(1);
+    expect(meetings[0].title).toBe('改名後のタイトル');
+    expect(meetings[0].meetingDir).toBe(
+      join(root, '2026', '2026-10-29_改名後のタイトル'),
+    );
+    expect(meetings[0].tags).toEqual(['Weekly']);
+  });
+
+  it('keeps the renamed title when tags are saved before the title change', async () => {
+    const { root, store } = await createStore();
+    await createMeeting(root, id);
+
+    const results = await Promise.allSettled([
+      store.setTags(id, ['Weekly']),
+      store.updateTitle(id, '改名後のタイトル'),
+    ]);
+
+    expect(results.map((result) => result.status)).toEqual([
+      'fulfilled',
+      'fulfilled',
+    ]);
+    const meetings = await store.list();
+    expect(meetings).toHaveLength(1);
+    expect(meetings[0].title).toBe('改名後のタイトル');
+    expect(meetings[0].tags).toEqual(['Weekly']);
+  });
 });

@@ -1,5 +1,6 @@
 /**
  * meta.json の更新が同じファイルで直列化され、変更を取りこぼさないことを検証する。
+ * 会議 ID ごとの直列化が操作の順序を保つことも検証する。
  * 対応する要求: REQ-TAG-001
  */
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -9,6 +10,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   readMeetingMeta,
   updateMeetingMeta,
+  withMeetingLock,
   writeMeetingMeta,
   type MeetingMeta,
 } from '../src/main/meeting-meta';
@@ -96,5 +98,47 @@ describe('req_tag_001_update_meeting_meta_serialization', () => {
     await expect(failing).rejects.toThrow('update failed');
     await next;
     expect((await readMeetingMeta(path)).tags).toEqual(['After failure']);
+  });
+});
+
+describe('req_tag_001_with_meeting_lock', () => {
+  it('serializes operations for the same meeting id', async () => {
+    const events: string[] = [];
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let markFirstStarted: () => void = () => undefined;
+    const firstStarted = new Promise<void>((resolve) => {
+      markFirstStarted = resolve;
+    });
+
+    const first = withMeetingLock('meeting-1', async () => {
+      events.push('first:start');
+      markFirstStarted();
+      await gate;
+      events.push('first:end');
+    });
+    await firstStarted;
+    const second = withMeetingLock('meeting-1', async () => {
+      events.push('second:start');
+    });
+
+    await Promise.resolve();
+    expect(events).toEqual(['first:start']);
+
+    release();
+    await Promise.all([first, second]);
+    expect(events).toEqual(['first:start', 'first:end', 'second:start']);
+  });
+
+  it('continues with a queued operation after the previous operation fails', async () => {
+    const failing = withMeetingLock('meeting-2', async () => {
+      throw new Error('operation failed');
+    });
+    const next = withMeetingLock('meeting-2', async () => undefined);
+
+    await expect(failing).rejects.toThrow('operation failed');
+    await expect(next).resolves.toBeUndefined();
   });
 });

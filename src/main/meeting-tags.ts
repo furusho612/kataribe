@@ -1,12 +1,9 @@
-import type { RecordingAppStatus } from '../shared/types';
-
 /** タグ変更を拒否する理由。 */
-export type MeetingTagUpdateBlock = 'chat' | 'processing' | 'recording';
+export type MeetingTagUpdateBlock = 'chat';
 
+/** タグ変更の要求元の状態。 */
 export type MeetingTagUpdateState = {
   chatActive: boolean;
-  processing: boolean;
-  recordingStatus: RecordingAppStatus;
 };
 
 /**
@@ -15,20 +12,7 @@ export type MeetingTagUpdateState = {
 export function meetingTagUpdateBlock(
   state: MeetingTagUpdateState,
 ): MeetingTagUpdateBlock | null {
-  if (state.chatActive) {
-    return 'chat';
-  }
-  if (state.processing) {
-    return 'processing';
-  }
-  if (
-    state.recordingStatus === 'starting' ||
-    state.recordingStatus === 'recording' ||
-    state.recordingStatus === 'stopping'
-  ) {
-    return 'recording';
-  }
-  return null;
+  return state.chatActive ? 'chat' : null;
 }
 
 /** IPC から受け取ったタグ変更の要求。 */
