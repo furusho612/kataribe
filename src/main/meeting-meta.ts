@@ -17,6 +17,7 @@ import type {
 } from '../shared/types';
 import { WAV_BITS_PER_SAMPLE, WAV_CHANNELS } from './wav';
 import { t } from './i18n';
+import { KeyedQueue } from './serial-queue';
 
 export const MEETING_META_SCHEMA_VERSION = 1;
 const MAX_RECORDING_ERROR_MESSAGE_LENGTH = 2000;
@@ -165,6 +166,45 @@ export type MeetingMeta = {
   recording_error?: RecordingErrorInfo;
 };
 
+/** 録音処理が所有する `meta.json` の項目。 */
+export type RecordingMetaFields = Pick<
+  MeetingMeta,
+  | 'status'
+  | 'ended_at'
+  | 'duration'
+  | 'chunks'
+  | 'expected_samples'
+  | 'actual_samples'
+  | 'gap_samples'
+  | 'events'
+  | 'capture_stats'
+  | 'audio_path'
+  | 'recording_error'
+>;
+
+/**
+ * 録音処理が所有する項目だけを `target` に反映する。
+ *
+ * 録音中にタグ、Pin、要約言語などが別の経路で更新されても、
+ * 次の録音の保存でそれらの項目を上書きしない。
+ */
+export function applyRecordingMetaFields(
+  target: MeetingMeta,
+  source: RecordingMetaFields,
+): void {
+  target.status = source.status;
+  target.ended_at = source.ended_at;
+  target.duration = source.duration;
+  target.chunks = source.chunks;
+  target.expected_samples = source.expected_samples;
+  target.actual_samples = source.actual_samples;
+  target.gap_samples = source.gap_samples;
+  target.events = source.events;
+  target.capture_stats = source.capture_stats;
+  target.audio_path = source.audio_path;
+  target.recording_error = source.recording_error;
+}
+
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -300,7 +340,20 @@ export async function writeMeetingMeta(path: string, meta: MeetingMeta): Promise
   await syncDirectory(dirname(path));
 }
 
-const updateQueues = new Map<string, Promise<MeetingMeta>>();
+const updateQueues = new KeyedQueue();
+const meetingQueues = new KeyedQueue();
+
+/**
+ * 会議 ID をキーに、フォルダ改名を含むメタデータ操作を直列化する。
+ *
+ * 操作は到着順に実行する。前の操作が失敗しても、後続の操作は実行する。
+ */
+export function withMeetingLock<T>(
+  meetingId: string,
+  operation: () => Promise<T>,
+): Promise<T> {
+  return meetingQueues.enqueue(meetingId, operation);
+}
 
 /**
  * meta.json を読み、更新し、書き戻す。updateMeetingMeta の呼び出しはパスごとに直列化する。
@@ -313,23 +366,12 @@ export async function updateMeetingMeta(
   path: string,
   updater: (meta: MeetingMeta) => void | Promise<void>,
 ): Promise<MeetingMeta> {
-  const previous = updateQueues.get(path) ?? Promise.resolve();
-  const next = previous
-    .catch(() => undefined)
-    .then(async () => {
-      const meta = await readMeetingMeta(path);
-      await updater(meta);
-      await writeMeetingMeta(path, meta);
-      return meta;
-    });
-  updateQueues.set(path, next);
-  try {
-    return await next;
-  } finally {
-    if (updateQueues.get(path) === next) {
-      updateQueues.delete(path);
-    }
-  }
+  return updateQueues.enqueue(path, async () => {
+    const meta = await readMeetingMeta(path);
+    await updater(meta);
+    await writeMeetingMeta(path, meta);
+    return meta;
+  });
 }
 
 async function syncDirectory(path: string): Promise<void> {

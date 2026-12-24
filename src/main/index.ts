@@ -874,21 +874,12 @@ function registerIpc(
       if (!request.ok) {
         throw new Error(t('タグの指定が正しくありません。'));
       }
-      const block = meetingTagUpdateBlock({
+      if (meetingTagUpdateBlock({
         chatActive: meetingChat.isActive(request.meetingId),
-        processing: processing.isBusy(),
-        recordingStatus: stateStore.getStatus(),
-      });
-      if (block === 'chat') {
+      }) === 'chat') {
         throw new Error(
           t('チャットの実行中はこの操作を行えません。完了してから実行してください。'),
         );
-      }
-      if (block === 'processing') {
-        throw new Error(t('処理中はタグを変更できません。'));
-      }
-      if (block === 'recording') {
-        throw new Error(t('録音中はタグを変更できません。'));
       }
       const updated = await meetingStore.setTags(
         request.meetingId,

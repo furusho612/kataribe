@@ -186,8 +186,8 @@ describe('req_tag_001_app_meeting_tag_reflection', () => {
     );
   });
 
-  it('disables the tag edit action while a meeting is processed', async () => {
-    installApi({
+  it('saves tags while a meeting is processed', async () => {
+    const calls = installApi({
       processing: {
         ...processing,
         stage: 'transcribing',
@@ -197,22 +197,36 @@ describe('req_tag_001_app_meeting_tag_reflection', () => {
     renderApp();
 
     await screen.findByTestId(`meeting-${meeting.id}`);
-    expect(screen.getByLabelText('タグを編集')).toHaveProperty(
-      'disabled',
-      true,
-    );
+    fireEvent.click(screen.getByLabelText('タグを編集'));
+    fireEvent.change(screen.getByLabelText('タグ名'), {
+      target: { value: 'release' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '追加' }));
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toEqual({
+      meetingId: meeting.id,
+      tags: ['Weekly', 'release'],
+    });
   });
 
-  it('disables the tag edit action while recording', async () => {
-    installApi({
+  it('saves tags while a meeting is recorded', async () => {
+    const calls = installApi({
       recording: { ...recordingState(), status: 'recording' },
     });
     renderApp();
 
     await screen.findByTestId(`meeting-${meeting.id}`);
-    expect(screen.getByLabelText('タグを編集')).toHaveProperty(
-      'disabled',
-      true,
-    );
+    fireEvent.click(screen.getByLabelText('タグを編集'));
+    fireEvent.change(screen.getByLabelText('タグ名'), {
+      target: { value: 'release' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '追加' }));
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toEqual({
+      meetingId: meeting.id,
+      tags: ['Weekly', 'release'],
+    });
   });
 });

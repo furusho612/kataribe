@@ -1,5 +1,5 @@
 /**
- * タグ変更の入力検証と、録音、処理、チャット実行中の拒否判定を検証する。
+ * タグ変更の入力検証と、チャット実行中の拒否判定を検証する。
  * 対応する要求: REQ-TAG-001
  */
 import { describe, expect, it } from 'vitest';
@@ -7,57 +7,11 @@ import {
   meetingTagUpdateBlock,
   parseMeetingTagRequest,
 } from '../src/main/meeting-tags';
-import type { RecordingAppStatus } from '../src/shared/types';
-
-const idleState = {
-  chatActive: false,
-  processing: false,
-  recordingStatus: 'idle' as RecordingAppStatus,
-};
 
 describe('req_tag_001_meeting_tag_update_block', () => {
-  it('rejects a chat, processing, or recording state in that order', () => {
-    expect(
-      meetingTagUpdateBlock({
-        chatActive: true,
-        processing: true,
-        recordingStatus: 'recording',
-      }),
-    ).toBe('chat');
-    expect(
-      meetingTagUpdateBlock({
-        chatActive: false,
-        processing: true,
-        recordingStatus: 'recording',
-      }),
-    ).toBe('processing');
-    expect(
-      meetingTagUpdateBlock({
-        chatActive: false,
-        processing: false,
-        recordingStatus: 'recording',
-      }),
-    ).toBe('recording');
-  });
-
-  it('rejects every recording transition', () => {
-    for (const status of [
-      'starting',
-      'recording',
-      'stopping',
-    ] as const) {
-      expect(
-        meetingTagUpdateBlock({ ...idleState, recordingStatus: status }),
-      ).toBe('recording');
-    }
-  });
-
-  it('accepts idle, encoding, and error states', () => {
-    for (const status of ['idle', 'encoding', 'error'] as const) {
-      expect(
-        meetingTagUpdateBlock({ ...idleState, recordingStatus: status }),
-      ).toBeNull();
-    }
+  it('rejects tag changes only while the meeting chat is active', () => {
+    expect(meetingTagUpdateBlock({ chatActive: true })).toBe('chat');
+    expect(meetingTagUpdateBlock({ chatActive: false })).toBeNull();
   });
 });
 

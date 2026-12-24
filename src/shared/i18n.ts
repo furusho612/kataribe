@@ -128,10 +128,6 @@ export const EN_MESSAGES = {
   '条件に一致する会議はありません': 'No meetings match the filters',
   'タグや年月の絞り込みを解除してください。':
     'Clear the tag, year, or month filters.',
-  '処理中はタグを変更できません。':
-    'Tags cannot be changed while processing.',
-  '録音中はタグを変更できません。':
-    'Tags cannot be changed while recording.',
   '変換中': 'Encoding',
   '文字起こし中': 'Transcribing',
   '文字起こし済み': 'Transcribed',

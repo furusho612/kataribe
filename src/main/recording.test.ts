@@ -7,6 +7,7 @@ import type {
   RecordingChunk,
   RecordingEvent,
 } from '../shared/types';
+import { updateMeetingMeta } from './meeting-meta';
 import { RecordingManager } from './recording';
 
 type Fixture = {
@@ -250,6 +251,88 @@ describe('RecordingManager', () => {
       { sequence: 1, file: '000001.wav' },
       { sequence: 2, file: '000002.wav' },
     ]);
+  });
+
+  it('req_tag_001_keeps_tags_and_pins_saved_by_another_update_while_recording', async () => {
+    const fixture = await createFixture();
+    const session = await fixture.manager.start({
+      inputSource: 'microphone',
+      sampleRate: 48000,
+    });
+    const metaPath = join(session.meetingDir, 'meta.json');
+    await updateMeetingMeta(metaPath, (meta) => {
+      meta.tags = ['Weekly'];
+      meta.pinned = true;
+      meta.summary_language = 'en';
+    });
+    const event: RecordingEvent = {
+      at: new Date(2026, 9, 29, 14, 5, 35).toISOString(),
+      kind: 'device-lost',
+      device: 'microphone',
+      severity: 'warning',
+      message: 'マイクが切断されました。',
+    };
+
+    await fixture.manager.appendChunk(createChunk(1, 480));
+    await fixture.manager.appendGap(960);
+    await fixture.manager.recordEvent(event);
+
+    const whileRecording = await readMeta(session.meetingDir);
+    expect(whileRecording.tags).toEqual(['Weekly']);
+    expect(whileRecording.pinned).toBe(true);
+    expect(whileRecording.summary_language).toBe('en');
+    expect(whileRecording.actual_samples).toBe(1440);
+    expect(whileRecording.gap_samples).toBe(960);
+    expect(whileRecording.events).toEqual([event]);
+
+    await fixture.manager.stop();
+
+    const stopped = await readMeta(session.meetingDir);
+    expect(stopped.tags).toEqual(['Weekly']);
+    expect(stopped.pinned).toBe(true);
+    expect(stopped.summary_language).toBe('en');
+    expect(stopped.status).toBe('encoding');
+    expect(stopped.audio_path).toBe('audio.wav');
+  });
+
+  it('req_tag_001_keeps_recording_fields_when_tags_are_saved_after_a_chunk', async () => {
+    const fixture = await createFixture();
+    const session = await fixture.manager.start({
+      inputSource: 'microphone',
+      sampleRate: 48000,
+    });
+    const metaPath = join(session.meetingDir, 'meta.json');
+    const event: RecordingEvent = {
+      at: new Date(2026, 9, 29, 14, 5, 35).toISOString(),
+      kind: 'device-lost',
+      device: 'microphone',
+      severity: 'warning',
+      message: 'マイクが切断されました。',
+    };
+
+    await fixture.manager.appendChunk(createChunk(1, 480));
+    await updateMeetingMeta(metaPath, (meta) => {
+      meta.tags = ['Weekly'];
+      meta.pinned = true;
+      meta.summary_language = 'en';
+    });
+    await fixture.manager.appendGap(960);
+    await fixture.manager.recordEvent(event);
+
+    const whileRecording = await readMeta(session.meetingDir);
+    expect(whileRecording.tags).toEqual(['Weekly']);
+    expect(whileRecording.chunks).toHaveLength(2);
+    expect(whileRecording.actual_samples).toBe(1440);
+    expect(whileRecording.gap_samples).toBe(960);
+    expect(whileRecording.events).toEqual([event]);
+
+    await fixture.manager.stop();
+
+    const stopped = await readMeta(session.meetingDir);
+    expect(stopped.tags).toEqual(['Weekly']);
+    expect(stopped.chunks).toHaveLength(2);
+    expect(stopped.actual_samples).toBe(1440);
+    expect(stopped.status).toBe('encoding');
   });
 
   it('rejects duplicate starts, out-of-order chunks, and mismatched samples', async () => {

@@ -18,7 +18,9 @@ import type {
 } from '../shared/types';
 import { normalizeTags } from '../shared/tags';
 import { REUSE_MODELS } from '../shared/types';
+import { withMeetingLock } from './meeting-meta';
 import type { MeetingStore } from './meetings';
+import { SerialQueue } from './serial-queue';
 
 function indexFileName(saveRoot: string): string {
   const digest = createHash('sha256').update(saveRoot).digest('hex').slice(0, 24);
@@ -144,6 +146,7 @@ export class MeetingSearchIndex {
   private readonly saveRoot: string;
   private db: DatabaseSync;
   private ready = false;
+  private readonly operationQueue = new SerialQueue();
 
   private constructor(dbPath: string, saveRoot: string, db: DatabaseSync) {
     this.dbPath = dbPath;
@@ -252,6 +255,10 @@ export class MeetingSearchIndex {
   }
 
   async rebuild(store: MeetingStore): Promise<void> {
+    await this.enqueueOperation(() => this.rebuildInternal(store));
+  }
+
+  private async rebuildInternal(store: MeetingStore): Promise<void> {
     const meetings = await store.list();
     const detailEntries: Array<{ meeting: MeetingSummary; detail: MeetingDetail | null }> = [];
     for (const meeting of meetings) {
@@ -277,20 +284,35 @@ export class MeetingSearchIndex {
   }
 
   async refresh(store: MeetingStore, meetingId: string): Promise<void> {
-    const meeting = await store.find(meetingId);
-    this.db.exec('BEGIN');
-    try {
-      this.db.prepare('DELETE FROM meetings WHERE id = ?').run(meetingId);
-      this.db.prepare('DELETE FROM search_entries WHERE meeting_id = ?').run(meetingId);
-      if (meeting) {
-        this.upsert(meeting, await store.detail(meetingId));
+    await this.enqueueOperation(() => this.refreshInternal(store, meetingId));
+  }
+
+  private async refreshInternal(
+    store: MeetingStore,
+    meetingId: string,
+  ): Promise<void> {
+    // ロックは索引キュー、会議 ID キュー、パスキューの順に取得する。
+    // 逆順に取得する経路を追加するとデッドロックする。
+    await withMeetingLock(meetingId, async () => {
+      const meeting = await store.find(meetingId);
+      this.db.exec('BEGIN');
+      try {
+        this.db.prepare('DELETE FROM meetings WHERE id = ?').run(meetingId);
+        this.db.prepare('DELETE FROM search_entries WHERE meeting_id = ?').run(meetingId);
+        if (meeting) {
+          this.upsert(meeting, await store.detail(meetingId));
+        }
+        this.db.exec('COMMIT');
+      } catch (error) {
+        this.db.exec('ROLLBACK');
+        throw error;
       }
-      this.db.exec('COMMIT');
-    } catch (error) {
-      this.db.exec('ROLLBACK');
-      throw error;
-    }
+    });
     await this.secureFiles();
+  }
+
+  private async enqueueOperation(operation: () => Promise<void>): Promise<void> {
+    await this.operationQueue.enqueue(operation);
   }
 
   list(): MeetingSummary[] {
