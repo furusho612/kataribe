@@ -62,7 +62,8 @@ import {
   type MeetingMeta,
   type MeetingMetaDiarization,
 } from './meeting-meta';
-import { TRANSLATION_FILES, type MeetingStore } from './meetings';
+import { TRANSLATION_FILES } from './meeting-files';
+import type { MeetingStore } from './meetings';
 import {
   readEnhancementFile,
   updateMetaEnhancement,

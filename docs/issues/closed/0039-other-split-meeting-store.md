@@ -3,6 +3,7 @@
 - Requirements: なし (構造のリファクタであり、PRD の要求ではない)
 - Priority: Low
 - Created: 2026-12-23
+- Completed: 2026-12-24
 - Model: DeepSeek V4.1 Flash
 - Branch: feature/other-split-meeting-store
 
@@ -47,12 +48,12 @@
 
 ## 完了条件
 
-- [ ] `src/main/meetings.ts` が 1000 行以下になる。
-- [ ] 会議一覧、検索、詳細、タグ、Pin、要約言語、タイトル、話者名、音声パス、波形の既存テストが同じ内容で通る。
-- [ ] 会議 ID ごとの直列化と、録音が所有するメタデータ項目の扱いが変わっていないことをテストで固定する。
-- [ ] `npm run typecheck`、`npm test`、`npm run build` が通る。
-- [ ] 利用者に見える変更がないため、PRD、ADR、CHANGES.md を変更しない。
-- [ ] 移動した関数のうち、外部から直接使うものに doc コメントを付ける。
+- [x] `src/main/meetings.ts` が 1000 行以下になる。実測は 721 行である。
+- [x] 会議一覧、検索、詳細、タグ、Pin、要約言語、タイトル、話者名、音声パス、波形の既存テストが同じ内容で通る。全量テスト 783 件が通る。
+- [x] 会議 ID ごとの直列化と、録音が所有するメタデータ項目の扱いが変わっていないことをテストで固定する。
+- [x] `npm run typecheck`、`npm test`、`npm run build` が通る。
+- [x] 利用者に見える変更がないため、PRD、ADR、CHANGES.md を変更しない。
+- [x] 移動した関数のうち、外部から直接使うものに doc コメントを付ける。
 
 ## 解決方法
 
@@ -62,3 +63,5 @@
 - `src/main/meetings.ts` に一覧、検索、詳細、読み込み、取り込みを残す。
 - `tests/meetings.test.ts`、`tests/meeting-meta.test.ts`、`src/main/recording.test.ts`、`tests/search-index.test.ts` を再実行し、振る舞いが変わっていないことを確認する。
 - `npm run typecheck`、`npm test`、`npm run build` を通す。
+
+実装後の記録: `npm run typecheck`、`npm test` (783 件)、`npm run build` が通る。`src/main/meetings.ts` は 1276 行から 721 行になった。計画との差分は、共有ヘルパーと `TRANSLATION_FILES` を置く `src/main/meeting-files.ts` を追加したこと、`src/main/meeting-audio.ts` は既存ファイルへ音声パスと波形を追加したこと、`renameSpeakers` を複数の関数へ分けたことである。あわせて、一覧の組み立てを `readMeetingSummaryFromDir` に抽出し、`meeting-properties.ts` の会議取得を `requireMeeting` と `requireUpdatedMeeting` にまとめ、`audioCandidate` を `isAudioCandidate` に変え、`enhancedMeetingAudioPath` を `meetingEnhancedAudioPath` に改名した。移動した `setSummaryLanguage` と `setPinned` の設定、削除、不正値の拒否、タイトル改名との同時更新を `tests/meetings.test.ts` に追加した。

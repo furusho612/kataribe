@@ -1,6 +1,7 @@
 /**
  * 会議フォルダの読み書き、検索、話者名、保存済みデータの不変条件を検証する。
  * 対応する要求: REQ-DIAR-001、REQ-DIAR-002、REQ-UI-001 (保存済みデータの不変)、REQ-TODO-001
+ * 構造のリファクタ (issue 0039) の回帰として、Pin と要約言語の更新も検証する。
  */
 import {
   mkdir,
@@ -38,6 +39,7 @@ import {
   formatTranslationMarkdown,
   stringifyFrontMatter,
 } from '../src/shared/markdown';
+import type { SummaryLanguage } from '../src/shared/types';
 
 const roots: string[] = [];
 
@@ -1470,5 +1472,82 @@ describe('req_tag_001_meeting_tags', () => {
     expect(meetings).toHaveLength(1);
     expect(meetings[0].title).toBe('改名後のタイトル');
     expect(meetings[0].tags).toEqual(['Weekly']);
+  });
+});
+
+describe('meeting_property_updates', () => {
+  const id = '00000000-0000-4000-8000-0000000000c2';
+
+  it('saves and clears the summary language', async () => {
+    const { root, store } = await createStore();
+    const meetingDir = await createMeeting(root, id);
+
+    const updated = await store.setSummaryLanguage(id, 'en');
+
+    expect(updated.summaryLanguage).toBe('en');
+    expect((await store.list())[0].summaryLanguage).toBe('en');
+    expect(
+      JSON.parse(await readFile(join(meetingDir, 'meta.json'), 'utf8')),
+    ).toMatchObject({ summary_language: 'en' });
+
+    const cleared = await store.setSummaryLanguage(id, null);
+
+    expect(cleared.summaryLanguage).toBeNull();
+    const meta = JSON.parse(
+      await readFile(join(meetingDir, 'meta.json'), 'utf8'),
+    ) as { summary_language?: string };
+    expect(meta.summary_language).toBeUndefined();
+  });
+
+  it('rejects an invalid summary language and keeps the saved language', async () => {
+    const { root, store } = await createStore();
+    const meetingDir = await createMeeting(root, id);
+    await store.setSummaryLanguage(id, 'ja');
+    const metaBefore = await readFile(join(meetingDir, 'meta.json'), 'utf8');
+
+    await expect(
+      store.setSummaryLanguage(id, 'fr' as unknown as SummaryLanguage),
+    ).rejects.toThrow('summary language is invalid');
+    expect(await readFile(join(meetingDir, 'meta.json'), 'utf8')).toBe(
+      metaBefore,
+    );
+  });
+
+  it('keeps the summary language when the title change renames the folder', async () => {
+    const { root, store } = await createStore();
+    await createMeeting(root, id);
+
+    const results = await Promise.allSettled([
+      store.setSummaryLanguage(id, 'en'),
+      store.updateTitle(id, '改名後のタイトル'),
+    ]);
+
+    expect(results.map((result) => result.status)).toEqual([
+      'fulfilled',
+      'fulfilled',
+    ]);
+    const meetings = await store.list();
+    expect(meetings).toHaveLength(1);
+    expect(meetings[0].summaryLanguage).toBe('en');
+    expect(meetings[0].title).toBe('改名後のタイトル');
+  });
+
+  it('keeps the pin when the title change renames the folder', async () => {
+    const { root, store } = await createStore();
+    await createMeeting(root, id);
+
+    const results = await Promise.allSettled([
+      store.setPinned(id, true),
+      store.updateTitle(id, '改名後のタイトル'),
+    ]);
+
+    expect(results.map((result) => result.status)).toEqual([
+      'fulfilled',
+      'fulfilled',
+    ]);
+    const meetings = await store.list();
+    expect(meetings).toHaveLength(1);
+    expect(meetings[0].pinned).toBe(true);
+    expect(meetings[0].title).toBe('改名後のタイトル');
   });
 });
